@@ -121,10 +121,10 @@ function clean {
   rm -f *.diff
 }
 
-# List of all possible FMS output files.
+# List of all possible FMS and electronic-structure scratch/output files.
 # Used by `make testclean` to cleanup test directories.
 # TODO!
-output_files=(?.dat CFxn.dat SDot.dat fort.0 Out.xyz forces.*.xyz positions.*.xyz positions.*.dcd *.[1-9] *.out *.log Checkpoint.txt Last_Bundle.txt)
+output_files=(?.dat CFxn.dat SDot.dat fort.0 Out.xyz forces.*.xyz positions.*.xyz positions.*.dcd *.[1-9] *.out *.log Checkpoint.txt Last_Bundle.txt *_traj* cc_pes scc_pes orbital_coefficients* restarted_orbital_coefficients* ci_vectors* amplitudes*)
 
 # Run all tests
 if [[ $TESTS = "all" ]];then
@@ -167,6 +167,9 @@ do
    # For tests that require restart
    if [[ -f Last_Bundle.txt.initial ]]; then
       cp Last_Bundle.txt.initial Last_Bundle.txt
+   fi
+   if [[ -f Checkpoint.txt.initial ]]; then
+      cp Checkpoint.txt.initial Checkpoint.txt
    fi
 
    # Don't exit on errors in the rest of the script, since fms invocation can fail

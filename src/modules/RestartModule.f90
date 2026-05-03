@@ -483,6 +483,8 @@ contains
          write (nf, 2) T1%SWISS%BirthDate, ' / Birth date '
          write (nf, 3) T1%SWISS%ParentOverlap, ' / Overlap with Parent'
       end if
+      write (nf, 6) T1%ESFlags%zSCCenabled, ' / SCC enabled'
+      write (nf, 5) T1%ESFlags%scc_state_a, T1%ESFlags%scc_state_b, ' / SCC state IDs'
       write (nf, *) "# Last spawn"
       write (nf, 13) T1%LastSpawn
       write (nf, *) "# Spawn time"
@@ -563,6 +565,7 @@ contains
                               npart, ndim, n, ns, ns2
 
       logical :: ZCouplingCurrent(T1%NumStates)
+      character(len=200) :: line
 
 ! set which file we are reading from
       nf = 5
@@ -585,7 +588,16 @@ contains
          read (nf, *) T1%SWISS%BirthDate
          read (nf, *) T1%SWISS%ParentOverlap
       end if
-      read (nf, *) ! Last spawn
+      read (nf, '(A)') line
+      if (index(line, '# Last spawn') == 0) then
+         read (line, *) T1%ESFlags%zSCCenabled
+         read (nf, *) T1%ESFlags%scc_state_a, T1%ESFlags%scc_state_b
+         read (nf, *) ! Last spawn
+      else
+         T1%ESFlags%zSCCenabled = .false.
+         T1%ESFlags%scc_state_a = -1
+         T1%ESFlags%scc_state_b = -1
+      end if
       read (nf, *) T1%LastSpawn
       read (nf, *) ! Last time
       read (nf, *) T1%SpawnTime

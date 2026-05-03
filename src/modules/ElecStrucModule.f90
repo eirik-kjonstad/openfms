@@ -100,7 +100,7 @@ contains
 !<
    subroutine FMS_ESInit(NumParticles, NumStates)
       use GlobalModule, only: gliModel, gliMethod, &
-                              FMSZERO, QUANTICS, TC, TEMPLATE, FMS_DieError
+                              FMSZERO, QUANTICS, TC, TEMPLATE, ET, FMS_DieError
 
       integer(kind=DefInt), intent(in) :: NumParticles
       integer(kind=DefInt), intent(inout) :: NumStates
@@ -201,10 +201,44 @@ contains
          eszDipoleMoment = .false.
          eszPartialCharges = .false.
 
+      case (ET)
+         call read_et_es_info()
+         eszAnalyticForces = .true.
+         eszNACoupVec = .true.
+         esnOrbs = esNBasis
+         esNElecPhase = NumStates
+         eszTransDipole = .false.
+         eszDipoleMoment = .false.
+         eszPartialCharges = .false.
+
       case default
          call FMS_DieError("Invalid iModel")
 
       end select
 
    end subroutine FMS_ESInit
+
+   subroutine read_et_es_info()
+      use GlobalModule, only: FMS_DieError, fmiOut
+
+      integer :: iunit, ios
+      character(len=500) :: errmsg
+
+      open (newunit=iunit, file="ES_info.inp", status="old", action="read", &
+            iostat=ios, iomsg=errmsg)
+      if (ios /= 0) call FMS_DieError(trim(errmsg))
+
+      read (iunit, *, iostat=ios, iomsg=errmsg) esNBasis
+      if (ios /= 0) call FMS_DieError(trim(errmsg))
+
+      read (iunit, *, iostat=ios, iomsg=errmsg) esLCIVec
+      if (ios /= 0) call FMS_DieError(trim(errmsg))
+
+      close (iunit)
+
+      write (fmiOut, *) "Read ES and orbital info from eT"
+      write (fmiOut, *) "Num orbitals = ", esNBasis
+      write (fmiOut, *) "Len CI vec = ", esLCIVec
+      flush (fmiOut)
+   end subroutine read_et_es_info
 end module ElecStrucModule

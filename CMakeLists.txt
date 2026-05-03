@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.18)
 
 project(OpenFMS LANGUAGES Fortran)
+set(CMAKE_Fortran_PREPROCESS ON)
 
 set(OPENFMS_VERSION "v0.1-alpha")
 
@@ -12,13 +13,17 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 set(OPENFMS_BACKEND "zero" CACHE STRING "OpenFMS backend")
+set_property(CACHE OPENFMS_BACKEND PROPERTY STRINGS zero et)
 
-# CMake currently only supports the standalone analytical-potential
-if(NOT OPENFMS_BACKEND STREQUAL "zero")
+if(NOT OPENFMS_BACKEND STREQUAL "zero" AND NOT OPENFMS_BACKEND STREQUAL "et")
   message(FATAL_ERROR
-    "CMake currently supports only OPENFMS_BACKEND=zero. "
-    "Use the Makefile build for TeraChem or Quantics."
+    "Unsupported OPENFMS_BACKEND=${OPENFMS_BACKEND}. "
+    "Supported CMake backends are zero and et."
   )
+endif()
+
+if(OPENFMS_BACKEND STREQUAL "et")
+  find_package(libndi REQUIRED)
 endif()
 
 # Source and compiler configuration
@@ -30,6 +35,10 @@ include(cmake/OpenFMSTargets.cmake)
 # Add targets
 openfms_add_build_info(OPENFMS_BUILD_INFO_SOURCE)
 openfms_add_core_library(openfms_core)
+if(OPENFMS_BACKEND STREQUAL "et")
+  target_link_libraries(openfms_core PUBLIC libndi::libndi)
+  target_compile_definitions(openfms_core PUBLIC OPENFMS_ENABLE_ET)
+endif()
 openfms_add_executable(openfms openfms_core "${OPENFMS_BUILD_INFO_SOURCE}")
 
 # Compiler flag exception: EISPACK is old fixed-form Fortran

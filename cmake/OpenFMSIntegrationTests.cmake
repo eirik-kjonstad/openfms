@@ -12,14 +12,34 @@ function(openfms_add_integration_tests openfms_target)
       get_filename_component(OPENFMS_TEST_NAME "${OPENFMS_TEST_DIR}" NAME)
       # Only add test for capitalized first letter
       if(OPENFMS_TEST_NAME MATCHES "^[A-Z]") 
+        if(OPENFMS_TEST_NAME MATCHES "^ET_" AND NOT OPENFMS_BACKEND STREQUAL "et")
+          continue()
+        endif()
+
         add_test(
           NAME "${OPENFMS_TEST_NAME}"
           COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/tests/test.sh" "$<TARGET_FILE:${openfms_target}>" "${OPENFMS_TEST_NAME}" test
           WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         )
-        set_tests_properties("${OPENFMS_TEST_NAME}" PROPERTIES
-          LABELS "integration"
-        )
+        set(OPENFMS_TEST_LABELS "integration")
+        set(OPENFMS_TEST_ENVIRONMENT)
+        if(OPENFMS_TEST_NAME MATCHES "^ET_")
+          list(APPEND OPENFMS_TEST_LABELS "eT")
+          list(APPEND OPENFMS_TEST_ENVIRONMENT
+            "OMP_NUM_THREADS=1"
+            "MKL_NUM_THREADS=1"
+          )
+        endif()
+        if(OPENFMS_TEST_ENVIRONMENT)
+          set_tests_properties("${OPENFMS_TEST_NAME}" PROPERTIES
+            LABELS "${OPENFMS_TEST_LABELS}"
+            ENVIRONMENT "${OPENFMS_TEST_ENVIRONMENT}"
+          )
+        else()
+          set_tests_properties("${OPENFMS_TEST_NAME}" PROPERTIES
+            LABELS "${OPENFMS_TEST_LABELS}"
+          )
+        endif()
       endif()
     endif()
   endforeach()

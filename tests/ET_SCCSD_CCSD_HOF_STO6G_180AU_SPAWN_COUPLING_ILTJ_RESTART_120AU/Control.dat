@@ -1,0 +1,52 @@
+ &control
+
+!------ Initialization -------!
+ IRestart=1                 !restart from bundle file (any nonzero number signals a restart)
+! zRedoRestartES=.true.      !redo the electronic structure calculation for restarted step
+ InitState=3                 !initial trajectory's state (1 = groundstate)
+ InitialCond="NOSAMPLE"
+ IgnoreState=1               !trajectories on this state will be terminated
+ IRndSeed=1
+
+!------ Simulation Properties -------!
+ Model='eT'                 !to identify the potential used
+ NumParticles=3             !number of atoms
+ NumStates=3                !number of electronic states
+ NumSinglets=3
+ NumTriplets=0
+
+!-------- Integration and numerics --------!
+ TimeStep=20.0              !initial timestep for integration
+ SimulationTime=180.0      !integration time
+ RestartTime=120.0
+ IntegType='VV'             !integrator for classical dynamics
+ ExShift=175.12      !energy shift for more accurate propagation of amplitude (use groundstate E of your system)
+ TimeStepRejection=.true.   !use adaptively smaller timesteps in cases of integration problems or intersection jumps
+ DieOnMinStep=.true.        !kill the job if minimum timestep is reached
+ CoupTimeStep=5             !timestep for regions of high coupling
+ MinTimeStep=0.001           !do not allow timesteps smaller than this (ignore CI vector flipping if this is the timestep).
+ RejectAllStateFlip=.false. !has to do with phase conservation. only reject the step if one of the states was an important state
+                            !important state determined by occupation, energy gaps and coupling
+ EnergyStepCons=0.006       !step rejected if classical energy changes by this amount during a single timestep
+
+!-------- Spawning -------!
+ MultiSpawn=1               !number of spawns per event
+ MaxTraj=50                 !max number of trajectories
+ FirstGauss=.false.         !First gaussian has perfect overlap with wfn?
+ CSThresh=0.01              !coupling threshold to enter spawning mode
+ CFThresh=0.01              !coupling threshold to leave spawning mode
+ OMax=0.6                   !prevent spawning if spawned trajectory has at least
+                            !this much overlap with the electronic state
+ MaxEDiff=0.04              !(in hartrees) if energy difference is bigger than
+                            !this, coupling taken to be 0
+ PopToSpawn=0.05            !minimum population before children
+ EShellOnly=.true.          !forbid trajectories from being off-energy shell
+ SpawnCoupV=.true           !if true, spawning thresholds refer to Coupling * Velocity
+                            !if false, spawning thresholds refer to the norm of the coupling vector
+
+!------ Output Options -----!
+ RestartStep=10             !write restart file every n steps
+ NStepToPrint=1             !write output every n steps
+ zAllText=.true.            !write all optional files
+
+&end
