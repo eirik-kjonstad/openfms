@@ -1,0 +1,12 @@
+cc_path_count 50
+scc_path_count 29
+scc_restart_true_count 26
+scc_restart_false_count 3
+scc_prev_false_restart_false_count 3
+scc_prev_false_restart_true_count 0
+scc_prev_true_restart_false_count 0
+scc_prev_true_restart_true_count 26
+cc_prev_false_count 49
+cc_prev_true_count 1
+cc_to_scc_transitions 13
+scc_to_cc_transitions 13
