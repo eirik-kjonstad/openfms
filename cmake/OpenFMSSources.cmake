@@ -13,6 +13,7 @@ set(OPENFMS_CORE_SOURCES
   src/modules/TerachemModule.F90
   src/modules/QuanticsModule.F90
   src/modules/InterfaceeTModule.F90
+  src/modules/CheckOverlapModule.F90
   src/modules/SMDModule.f90
   src/modules/RattleModule.f90
   src/modules/TrajectoryCalcsModule.f90

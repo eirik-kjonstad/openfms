@@ -70,7 +70,11 @@ ToyModelModule.o: ToyModelModule.f90 GlobalModule.o TrajectoryModule.o ElecStruc
 
 ParticleModule.o: ParticleModule.f90 GlobalModule.o
 
-TerachemModule.o: TerachemModule.F90 GlobalModule.o TrajectoryModule.o ElecStrucModule.o
+CheckOverlapModule.o: CheckOverlapModule.f90 GlobalModule.o TrajectoryModule.o
+
+InterfaceeTModule.o: InterfaceeTModule.F90 GlobalModule.o TrajectoryModule.o CheckOverlapModule.o
+
+TerachemModule.o: TerachemModule.F90 GlobalModule.o TrajectoryModule.o ElecStrucModule.o CheckOverlapModule.o
 
 TrajectoryModule.o: TrajectoryModule.f90 ParticleModule.o QM_MM_Module.o \
 			ElecStrucModule.o GlobalModule.o
