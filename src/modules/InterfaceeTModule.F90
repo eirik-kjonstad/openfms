@@ -4,13 +4,13 @@ module InterfaceeTModule
                            glzRejectAllStateFlip
    use TrajectoryModule, only: T_Trajectory
 #ifdef OPENFMS_ENABLE_ET
-   use eT_module, only: eT_runner, new_eT_runner
+   use eT_module, only: eT_runner, new_eT_runner, set_accepted_scc_state_for_trajectory
    use parameters, only: i64
 #endif
    implicit none
    private
 
-   public :: RuneT
+   public :: RuneT, SeedSCCRestartState
 
 contains
 
@@ -39,9 +39,6 @@ contains
                          trajectory%ElecStruc%OldOrbitals, &
                          trajectory%TrajID, &
                          trajectory%get_time(), &
-                         trajectory%ESFlags%zSCCenabled, &
-                         int(trajectory%ESFlags%scc_state_a, kind=i64), &
-                         int(trajectory%ESFlags%scc_state_b, kind=i64), &
                          gldEShift, &
                          fmiOut)
 
@@ -55,6 +52,22 @@ contains
       call FMS_DieError('OpenFMS was built without the eT/libndi backend.')
 #endif
    end subroutine RuneT
+
+   subroutine SeedSCCRestartState(trajectory_id, scc_enabled, scc_state_a, scc_state_b)
+      integer(kind=DefInt), intent(in) :: trajectory_id
+      logical, intent(in) :: scc_enabled
+      integer(kind=DefInt), intent(in) :: scc_state_a, scc_state_b
+
+#ifdef OPENFMS_ENABLE_ET
+      call set_accepted_scc_state_for_trajectory(trajectory_id, &
+                                                 scc_enabled, &
+                                                 scc_state_a, &
+                                                 scc_state_b, &
+                                                 fmiOut)
+#else
+      continue
+#endif
+   end subroutine SeedSCCRestartState
 
 #ifdef OPENFMS_ENABLE_ET
    subroutine extract_data_from_eT(eT, trajectory, state_i, state_j, calculate_coupling, calculate_gradient)
@@ -81,15 +94,7 @@ contains
          if (calculate_gradient) call extract_gradient_from_eT(eT, trajectory, state_i, state_j)
          if (calculate_coupling) call extract_coupling_from_eT(eT, trajectory, state_i, state_j)
 
-         if (eT%is_scc_enabled()) then
-            trajectory%ESFlags%zSCCenabled = .true.
-            trajectory%ESFlags%scc_state_a = eT%get_scc_state_a()
-            trajectory%ESFlags%scc_state_b = eT%get_scc_state_b()
-         else
-            trajectory%ESFlags%zSCCenabled = .false.
-            trajectory%ESFlags%scc_state_a = -1
-            trajectory%ESFlags%scc_state_b = -1
-         end if
+         call eT%record_accepted_backend_request()
 
          trajectory%ElecStruc%OldOrbitals = eT%get_previous_orbitals()
          trajectory%ElecStruc%OldCIVecs = transpose(eT%get_previous_left_ci_vectors())

@@ -42,7 +42,6 @@ module TrajectoryModule
 !        private
       logical :: zIgnoreErrors, & !< For the first timestep of centroids only - we can ignore phasing and diabatization errors.
                  zESExists, & !< Does a wavefunction exist to restart from?
-                 zSCCenabled, & !< Is SCC enabled for this trajectory?
                  ZPotEnCurrent, & !< Is the potential calculated for the current geometry
                  ZTransDipsCurrent, & !< If transition dipoles are calculated for this geometry
                  ZTransDipsCurrentxf, & !< xf added
@@ -51,9 +50,6 @@ module TrajectoryModule
                  zMMPotCurrent, & !< If MM potential is calculated for the current geometry
                  zMMForceCurrent, & !< If MM forces are calculated for the current geometry
                  zModPotCurrent !< Are external force modifications current?
-
-      integer(kind=DefInt) :: scc_state_a, & !< First SCC state tracked for restart.
-                              scc_state_b !< Second SCC state tracked for restart.
 
       !< Is the coupling current with the geometry for this state?
       !< Are the derivatives current with the geometry for this state?
@@ -327,9 +323,6 @@ contains
       T1%ESFlags%ZDerivCurrent = .false.
       T1%ESFlags%ZSOMCurrent = .false.
       T1%ESFlags%zESExists = .false.
-      T1%ESFlags%zSCCenabled = .false.
-      T1%ESFlags%scc_state_a = -1
-      T1%ESFlags%scc_state_b = -1
       T1%ESFlags%zIgnoreErrors = .false.
 
 !   Allocate parameter arrays
@@ -572,9 +565,6 @@ contains
 
 ! Flags
       T1%ESFlags%zESExists = T2%ESFlags%zESExists
-      T1%ESFlags%zSCCenabled = T2%ESFlags%zSCCenabled
-      T1%ESFlags%scc_state_a = T2%ESFlags%scc_state_a
-      T1%ESFlags%scc_state_b = T2%ESFlags%scc_state_b
       T1%ESFlags%zPotEnCurrent = T2%ESFlags%zPotEnCurrent
       T1%ESFlags%zTransDipsCurrent = T2%ESFlags%zTransDipsCurrent
       T1%ESFlags%zDipolesCurrent = T2%ESFlags%zDipolesCurrent
