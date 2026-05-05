@@ -4,13 +4,13 @@ module InterfaceeTModule
                            glzRejectAllStateFlip
    use TrajectoryModule, only: T_Trajectory
 #ifdef OPENFMS_ENABLE_ET
-   use eT_module, only: eT_runner, new_eT_runner, set_accepted_scc_state_for_trajectory
+   use eT_module, only: eT_runner, new_eT_runner
    use parameters, only: i64
 #endif
    implicit none
    private
 
-   public :: RuneT, SeedSCCRestartState
+   public :: RuneT
 
 contains
 
@@ -52,22 +52,6 @@ contains
       call FMS_DieError('OpenFMS was built without the eT/libndi backend.')
 #endif
    end subroutine RuneT
-
-   subroutine SeedSCCRestartState(trajectory_id, scc_enabled, scc_state_a, scc_state_b)
-      integer(kind=DefInt), intent(in) :: trajectory_id
-      logical, intent(in) :: scc_enabled
-      integer(kind=DefInt), intent(in) :: scc_state_a, scc_state_b
-
-#ifdef OPENFMS_ENABLE_ET
-      call set_accepted_scc_state_for_trajectory(trajectory_id, &
-                                                 scc_enabled, &
-                                                 scc_state_a, &
-                                                 scc_state_b, &
-                                                 fmiOut)
-#else
-      continue
-#endif
-   end subroutine SeedSCCRestartState
 
 #ifdef OPENFMS_ENABLE_ET
    subroutine extract_data_from_eT(eT, trajectory, state_i, state_j, calculate_coupling, calculate_gradient)

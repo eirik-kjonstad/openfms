@@ -4,7 +4,6 @@ module RestartModule
    use ParticleModule
    use TrajectoryModule
    use BundleModule
-   use InterfaceeTModule, only: SeedSCCRestartState
    implicit none
    private
 
@@ -565,8 +564,6 @@ contains
 
       logical :: ZCouplingCurrent(T1%NumStates)
       character(len=200) :: line
-      logical :: legacy_scc_enabled
-      integer(kind=DefInt) :: legacy_scc_state_a, legacy_scc_state_b
 
 ! set which file we are reading from
       nf = 5
@@ -591,13 +588,7 @@ contains
       end if
       read (nf, '(A)') line
       if (index(line, '# Last spawn') == 0) then
-         read (line, *) legacy_scc_enabled
-         read (nf, *) legacy_scc_state_a, legacy_scc_state_b
-         call SeedSCCRestartState(T1%TrajID, &
-                                  legacy_scc_enabled, &
-                                  legacy_scc_state_a, &
-                                  legacy_scc_state_b)
-         read (nf, *) ! Last spawn
+         call FMS_DieError('Unsupported restart trajectory format: expected "# Last spawn"')
       end if
       read (nf, *) T1%LastSpawn
       read (nf, *) ! Last time
