@@ -64,7 +64,7 @@ contains
 
       real(kind=DefReal), allocatable :: SMat(:, :)
 
-      SMat = backend%get_SMat()
+      SMat = backend%get_state_overlap_matrix()
 
       call FMS_CheckOverlap(trajectory, SMat, trajectory%NumStates)
 
@@ -82,7 +82,7 @@ contains
          call backend%record_accepted_backend_request()
 
          trajectory%ElecStruc%OldOrbitals = backend%get_previous_orbitals()
-         trajectory%ElecStruc%OldCIVecs = transpose(backend%get_previous_left_ci_vectors())
+         trajectory%ElecStruc%OldCIVecs = transpose(backend%get_previous_state_vectors())
       else
          write (fmiOut, *) "Step rejected!"
          write (fmiOut, *) "We will not save MOs and CI vectors from this step."
