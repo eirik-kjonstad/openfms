@@ -4,9 +4,8 @@ module InterfaceLibNDIModule
    use TrajectoryModule, only: T_Trajectory
    use CheckOverlapModule, only: FMS_CheckOverlap
 #ifdef OPENFMS_ENABLE_LIBNDI
-   use eT_backend_class, only: eT_backend
-   use es_backend_class, only: es_backend
-   use parameters, only: i64
+   use iso_c_binding, only: c_double, c_int, c_int64_t
+   use ndi_fortran_api, only: ndi_backend, ndi_et_backend
 #endif
    implicit none
    private
@@ -22,32 +21,52 @@ contains
       logical, intent(in) :: calculate_gradient
 
 #ifdef OPENFMS_ENABLE_LIBNDI
-      type(eT_backend), allocatable :: backend
-      real(kind=DefReal), allocatable :: geometry(:)
+      type(ndi_backend) :: backend
+      real(kind=c_double), allocatable :: geometry(:)
 
       allocate(geometry(3 * trajectory%NumParticles))
       geometry = trajectory%get_pos()
 
-      backend = eT_backend(int(state_i - 1, kind=i64), &
-                           int(state_j - 1, kind=i64), &
-                           calculate_coupling, &
-                           calculate_gradient, &
-                           int(trajectory%NumParticles, kind=i64), &
-                           int(trajectory%NumStates, kind=i64), &
-                           geometry, &
-                           trajectory%ESFlags%zESExists, &
-                           trajectory%ElecStruc%OldCIVecs, &
-                           trajectory%ElecStruc%OldOrbitals, &
-                           trajectory%TrajID, &
-                           trajectory%get_time(), &
-                           gldEShift, &
-                           fmiOut)
+      if (trajectory%ESFlags%zESExists) then
+         if (.not. allocated(trajectory%ElecStruc%OldCIVecs) .or. &
+             .not. allocated(trajectory%ElecStruc%OldOrbitals)) then
+            call FMS_DieError('Previous libndi wavefunction arrays are not allocated.')
+         end if
+
+         backend = ndi_et_backend(int(state_i - 1, kind=c_int64_t), &
+                                  int(state_j - 1, kind=c_int64_t), &
+                                  calculate_coupling, &
+                                  calculate_gradient, &
+                                  int(trajectory%NumParticles, kind=c_int64_t), &
+                                  int(trajectory%NumStates, kind=c_int64_t), &
+                                  geometry, &
+                                  trajectory%ESFlags%zESExists, &
+                                  trajectory%ElecStruc%OldCIVecs, &
+                                  trajectory%ElecStruc%OldOrbitals, &
+                                  int(trajectory%TrajID, kind=c_int), &
+                                  real(trajectory%get_time(), kind=c_double), &
+                                  real(gldEShift, kind=c_double), &
+                                  int(fmiOut, kind=c_int))
+      else
+         backend = ndi_et_backend(int(state_i - 1, kind=c_int64_t), &
+                                  int(state_j - 1, kind=c_int64_t), &
+                                  calculate_coupling, &
+                                  calculate_gradient, &
+                                  int(trajectory%NumParticles, kind=c_int64_t), &
+                                  int(trajectory%NumStates, kind=c_int64_t), &
+                                  geometry, &
+                                  trajectory%ESFlags%zESExists, &
+                                  trajectory_id=int(trajectory%TrajID, kind=c_int), &
+                                  time=real(trajectory%get_time(), kind=c_double), &
+                                  energy_shift=real(gldEShift, kind=c_double), &
+                                  fmi_out=int(fmiOut, kind=c_int))
+      end if
 
       call backend%run()
 
       call extract_data_from_libndi(backend, trajectory, state_i, state_j, calculate_coupling, calculate_gradient)
 
-      deallocate(backend)
+      call backend%destroy()
       deallocate(geometry)
 #else
       call FMS_DieError('OpenFMS was built without the libndi backend.')
@@ -56,7 +75,7 @@ contains
 
 #ifdef OPENFMS_ENABLE_LIBNDI
    subroutine extract_data_from_libndi(backend, trajectory, state_i, state_j, calculate_coupling, calculate_gradient)
-      class(es_backend), intent(inout) :: backend
+      type(ndi_backend), intent(inout) :: backend
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
       logical, intent(in) :: calculate_coupling
@@ -93,7 +112,7 @@ contains
    end subroutine extract_data_from_libndi
 
    subroutine extract_energies_from_libndi(backend, trajectory, state_i, state_j)
-      class(es_backend), intent(inout) :: backend
+      type(ndi_backend), intent(inout) :: backend
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
 
@@ -120,7 +139,7 @@ contains
    end subroutine extract_energies_from_libndi
 
    subroutine extract_coupling_from_libndi(backend, trajectory, state_i, state_j)
-      class(es_backend), intent(inout) :: backend
+      type(ndi_backend), intent(inout) :: backend
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
 
@@ -147,7 +166,7 @@ contains
    end subroutine extract_coupling_from_libndi
 
    subroutine extract_gradient_from_libndi(backend, trajectory, state_i, state_j)
-      class(es_backend), intent(inout) :: backend
+      type(ndi_backend), intent(inout) :: backend
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
 
