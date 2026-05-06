@@ -108,7 +108,7 @@ contains
    subroutine FMS_UpdatePES(T1, zForce, zCoup, zDip, zQuad, zTDip, iState, jState)
       use SMDModule, only: SMD_Mechano, smSMD
       use TeraChemModule, only: RunTerachem
-      use InterfaceeTModule, only: RuneT
+      use InterfaceLibNDIModule, only: RunLibNDI
       use QM_MM_Module
       use ToyModelModule, only: FMS_ToyModel
 
@@ -213,8 +213,8 @@ contains
       case (QUANTICS)
          call RunQuantics(T1, iCalcState, jCalcState, zCalcCoup)
 
-      case (ET)
-         call RuneT(T1, iCalcState, jCalcState, zCalcCoup, zCalcForce)
+      case (LIBNDI)
+         call RunLibNDI(T1, iCalcState, jCalcState, zCalcCoup, zCalcForce)
       case default
          call FMS_DieError("Invalid iModel variable")
 

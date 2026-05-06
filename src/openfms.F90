@@ -75,7 +75,7 @@ program OpenFMS
    ! but does not actually call the electronic structure code yet...
    call FMS_ESInit(NumParticles, NumStates)
 
-   ! Here we make the first call to TeraChem et al!
+   ! Here we make the first call to external electronic structure interfaces.
    ! Must be separate from FMS_ESInit to prevent circular module dependency
    call initialize_interface(NumParticles, NumStates)
 

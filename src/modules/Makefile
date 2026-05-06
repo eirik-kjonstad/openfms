@@ -72,7 +72,7 @@ ParticleModule.o: ParticleModule.f90 GlobalModule.o
 
 CheckOverlapModule.o: CheckOverlapModule.f90 GlobalModule.o TrajectoryModule.o
 
-InterfaceeTModule.o: InterfaceeTModule.F90 GlobalModule.o TrajectoryModule.o CheckOverlapModule.o
+InterfaceLibNDIModule.o: InterfaceLibNDIModule.F90 GlobalModule.o TrajectoryModule.o CheckOverlapModule.o
 
 TerachemModule.o: TerachemModule.F90 GlobalModule.o TrajectoryModule.o ElecStrucModule.o CheckOverlapModule.o
 
@@ -82,7 +82,8 @@ TrajectoryModule.o: TrajectoryModule.f90 ParticleModule.o QM_MM_Module.o \
 TrajectoryCalcsModule.o: TrajectoryCalcsModule.f90 TrajectoryModule.o \
 			ParticleModule.o QM_MM_Module.o ElecStrucModule.o \
 			GlobalModule.o SMDModule.o \
-			TemplateModule.o TerachemModule.o ToyModelModule.o QuanticsModule.o
+			TemplateModule.o TerachemModule.o ToyModelModule.o QuanticsModule.o \
+			InterfaceLibNDIModule.o
 
 TrajectoryIOModule.o: TrajectoryIOModule.f90 TrajectoryModule.o TrajectoryCalcsModule.o \
 			ParticleModule.o QM_MM_Module.o \

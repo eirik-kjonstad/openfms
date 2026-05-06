@@ -100,7 +100,7 @@ contains
 !<
    subroutine FMS_ESInit(NumParticles, NumStates)
       use GlobalModule, only: gliModel, gliMethod, &
-                              FMSZERO, QUANTICS, TC, TEMPLATE, ET, FMS_DieError
+                              FMSZERO, QUANTICS, TC, TEMPLATE, LIBNDI, FMS_DieError
 
       integer(kind=DefInt), intent(in) :: NumParticles
       integer(kind=DefInt), intent(inout) :: NumStates
@@ -201,8 +201,8 @@ contains
          eszDipoleMoment = .false.
          eszPartialCharges = .false.
 
-      case (ET)
-         call read_et_es_info()
+      case (LIBNDI)
+         call read_libndi_es_info()
          eszAnalyticForces = .true.
          eszNACoupVec = .true.
          esnOrbs = esNBasis
@@ -218,7 +218,7 @@ contains
 
    end subroutine FMS_ESInit
 
-   subroutine read_et_es_info()
+   subroutine read_libndi_es_info()
       use GlobalModule, only: FMS_DieError, fmiOut
 
       integer :: iunit, ios
@@ -236,9 +236,9 @@ contains
 
       close (iunit)
 
-      write (fmiOut, *) "Read ES and orbital info from eT"
+      write (fmiOut, *) "Read ES and orbital info from libndi"
       write (fmiOut, *) "Num orbitals = ", esNBasis
       write (fmiOut, *) "Len CI vec = ", esLCIVec
       flush (fmiOut)
-   end subroutine read_et_es_info
+   end subroutine read_libndi_es_info
 end module ElecStrucModule

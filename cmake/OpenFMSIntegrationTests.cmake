@@ -12,7 +12,7 @@ function(openfms_add_integration_tests openfms_target)
       get_filename_component(OPENFMS_TEST_NAME "${OPENFMS_TEST_DIR}" NAME)
       # Only add test for capitalized first letter
       if(OPENFMS_TEST_NAME MATCHES "^[A-Z]") 
-        if(OPENFMS_TEST_NAME MATCHES "^ET_" AND NOT OPENFMS_BACKEND STREQUAL "et")
+        if(OPENFMS_TEST_NAME MATCHES "^ET_" AND NOT OPENFMS_BACKEND STREQUAL "libndi")
           continue()
         endif()
 
@@ -24,7 +24,7 @@ function(openfms_add_integration_tests openfms_target)
         set(OPENFMS_TEST_LABELS "integration")
         set(OPENFMS_TEST_ENVIRONMENT)
         if(OPENFMS_TEST_NAME MATCHES "^ET_")
-          list(APPEND OPENFMS_TEST_LABELS "eT")
+          list(APPEND OPENFMS_TEST_LABELS "libndi")
           list(APPEND OPENFMS_TEST_ENVIRONMENT
             "OMP_NUM_THREADS=1"
             "MKL_NUM_THREADS=1"

@@ -13,16 +13,21 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 set(OPENFMS_BACKEND "zero" CACHE STRING "OpenFMS backend")
-set_property(CACHE OPENFMS_BACKEND PROPERTY STRINGS zero et)
+set_property(CACHE OPENFMS_BACKEND PROPERTY STRINGS zero libndi)
 
-if(NOT OPENFMS_BACKEND STREQUAL "zero" AND NOT OPENFMS_BACKEND STREQUAL "et")
+if(OPENFMS_BACKEND STREQUAL "et")
+  message(WARNING "OPENFMS_BACKEND=et is deprecated; use OPENFMS_BACKEND=libndi.")
+  set(OPENFMS_BACKEND "libndi" CACHE STRING "OpenFMS backend" FORCE)
+endif()
+
+if(NOT OPENFMS_BACKEND STREQUAL "zero" AND NOT OPENFMS_BACKEND STREQUAL "libndi")
   message(FATAL_ERROR
     "Unsupported OPENFMS_BACKEND=${OPENFMS_BACKEND}. "
-    "Supported CMake backends are zero and et."
+    "Supported CMake backends are zero and libndi."
   )
 endif()
 
-if(OPENFMS_BACKEND STREQUAL "et")
+if(OPENFMS_BACKEND STREQUAL "libndi")
   find_package(libndi REQUIRED)
 endif()
 
@@ -35,9 +40,9 @@ include(cmake/OpenFMSTargets.cmake)
 # Add targets
 openfms_add_build_info(OPENFMS_BUILD_INFO_SOURCE)
 openfms_add_core_library(openfms_core)
-if(OPENFMS_BACKEND STREQUAL "et")
+if(OPENFMS_BACKEND STREQUAL "libndi")
   target_link_libraries(openfms_core PUBLIC libndi::libndi)
-  target_compile_definitions(openfms_core PUBLIC OPENFMS_ENABLE_ET)
+  target_compile_definitions(openfms_core PUBLIC OPENFMS_ENABLE_LIBNDI)
 endif()
 openfms_add_executable(openfms openfms_core "${OPENFMS_BUILD_INFO_SOURCE}")
 

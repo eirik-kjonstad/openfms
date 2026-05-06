@@ -9,7 +9,7 @@
  IRndSeed=1
 
 !------ Simulation Properties -------!
- Model='eT'                 !to identify the potential used
+ Model='libndi'                 !to identify the electronic structure backend
  NumParticles=3             !number of atoms
  NumStates=3                !number of electronic states
  NumSinglets=3

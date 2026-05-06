@@ -1,10 +1,9 @@
-module InterfaceeTModule
+module InterfaceLibNDIModule
    use GlobalModule, only: DefReal, DefInt, fmiOut, gldEShift, FMS_DieError, &
-                           FMS_StepRejected, FMS_RejectStep, gldMaxEDiff, &
-                           glzRejectAllStateFlip
+                           FMS_StepRejected
    use TrajectoryModule, only: T_Trajectory
    use CheckOverlapModule, only: FMS_CheckOverlap
-#ifdef OPENFMS_ENABLE_ET
+#ifdef OPENFMS_ENABLE_LIBNDI
    use eT_backend_class, only: eT_backend
    use es_backend_class, only: es_backend
    use parameters, only: i64
@@ -12,52 +11,52 @@ module InterfaceeTModule
    implicit none
    private
 
-   public :: RuneT
+   public :: RunLibNDI
 
 contains
 
-   subroutine RuneT(trajectory, state_i, state_j, calculate_coupling, calculate_gradient)
+   subroutine RunLibNDI(trajectory, state_i, state_j, calculate_coupling, calculate_gradient)
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
       logical, intent(in) :: calculate_coupling
       logical, intent(in) :: calculate_gradient
 
-#ifdef OPENFMS_ENABLE_ET
-      type(eT_backend), allocatable :: eT
+#ifdef OPENFMS_ENABLE_LIBNDI
+      type(eT_backend), allocatable :: backend
       real(kind=DefReal), allocatable :: geometry(:)
 
       allocate(geometry(3 * trajectory%NumParticles))
       geometry = trajectory%get_pos()
 
-      eT = eT_backend(int(state_i - 1, kind=i64), &
-                         int(state_j - 1, kind=i64), &
-                         calculate_coupling, &
-                         calculate_gradient, &
-                         int(trajectory%NumParticles, kind=i64), &
-                         int(trajectory%NumStates, kind=i64), &
-                         geometry, &
-                         trajectory%ESFlags%zESExists, &
-                         trajectory%ElecStruc%OldCIVecs, &
-                         trajectory%ElecStruc%OldOrbitals, &
-                         trajectory%TrajID, &
-                         trajectory%get_time(), &
-                         gldEShift, &
-                         fmiOut)
+      backend = eT_backend(int(state_i - 1, kind=i64), &
+                           int(state_j - 1, kind=i64), &
+                           calculate_coupling, &
+                           calculate_gradient, &
+                           int(trajectory%NumParticles, kind=i64), &
+                           int(trajectory%NumStates, kind=i64), &
+                           geometry, &
+                           trajectory%ESFlags%zESExists, &
+                           trajectory%ElecStruc%OldCIVecs, &
+                           trajectory%ElecStruc%OldOrbitals, &
+                           trajectory%TrajID, &
+                           trajectory%get_time(), &
+                           gldEShift, &
+                           fmiOut)
 
-      call eT%run()
+      call backend%run()
 
-      call extract_data_from_eT(eT, trajectory, state_i, state_j, calculate_coupling, calculate_gradient)
+      call extract_data_from_libndi(backend, trajectory, state_i, state_j, calculate_coupling, calculate_gradient)
 
-      deallocate(eT)
+      deallocate(backend)
       deallocate(geometry)
 #else
-      call FMS_DieError('OpenFMS was built without the eT/libndi backend.')
+      call FMS_DieError('OpenFMS was built without the libndi backend.')
 #endif
-   end subroutine RuneT
+   end subroutine RunLibNDI
 
-#ifdef OPENFMS_ENABLE_ET
-   subroutine extract_data_from_eT(eT, trajectory, state_i, state_j, calculate_coupling, calculate_gradient)
-      class(es_backend), intent(inout) :: eT
+#ifdef OPENFMS_ENABLE_LIBNDI
+   subroutine extract_data_from_libndi(backend, trajectory, state_i, state_j, calculate_coupling, calculate_gradient)
+      class(es_backend), intent(inout) :: backend
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
       logical, intent(in) :: calculate_coupling
@@ -65,25 +64,25 @@ contains
 
       real(kind=DefReal), allocatable :: SMat(:, :)
 
-      SMat = eT%get_SMat()
+      SMat = backend%get_SMat()
 
       call FMS_CheckOverlap(trajectory, SMat, trajectory%NumStates)
 
-      if (.not. (FMS_StepRejected() .or. eT%reject_step())) then
+      if (.not. (FMS_StepRejected() .or. backend%reject_step())) then
          write (fmiOut, *)
-         write (fmiOut, *) "Step accepted; storing eT electronic structure data."
+         write (fmiOut, *) "Step accepted; storing libndi electronic structure data."
          write (fmiOut, *)
          flush (fmiOut)
 
-         call extract_energies_from_eT(eT, trajectory, state_i, state_j)
+         call extract_energies_from_libndi(backend, trajectory, state_i, state_j)
 
-         if (calculate_gradient) call extract_gradient_from_eT(eT, trajectory, state_i, state_j)
-         if (calculate_coupling) call extract_coupling_from_eT(eT, trajectory, state_i, state_j)
+         if (calculate_gradient) call extract_gradient_from_libndi(backend, trajectory, state_i, state_j)
+         if (calculate_coupling) call extract_coupling_from_libndi(backend, trajectory, state_i, state_j)
 
-         call eT%record_accepted_backend_request()
+         call backend%record_accepted_backend_request()
 
-         trajectory%ElecStruc%OldOrbitals = eT%get_previous_orbitals()
-         trajectory%ElecStruc%OldCIVecs = transpose(eT%get_previous_left_ci_vectors())
+         trajectory%ElecStruc%OldOrbitals = backend%get_previous_orbitals()
+         trajectory%ElecStruc%OldCIVecs = transpose(backend%get_previous_left_ci_vectors())
       else
          write (fmiOut, *) "Step rejected!"
          write (fmiOut, *) "We will not save MOs and CI vectors from this step."
@@ -91,24 +90,24 @@ contains
       end if
 
       trajectory%ESFlags%zESExists = .true.
-   end subroutine extract_data_from_eT
+   end subroutine extract_data_from_libndi
 
-   subroutine extract_energies_from_eT(eT, trajectory, state_i, state_j)
-      class(es_backend), intent(inout) :: eT
+   subroutine extract_energies_from_libndi(backend, trajectory, state_i, state_j)
+      class(es_backend), intent(inout) :: backend
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
 
       real(kind=DefReal), allocatable :: energies(:)
 
-      energies = eT%get_energies()
+      energies = backend%get_energies()
 
       if (state_i > trajectory%NumStates .or. state_i < 1 .or. &
           state_j > trajectory%NumStates .or. state_j < 1) then
-         call FMS_DieError('Requested eT states do not match trajectory states.')
+         call FMS_DieError('Requested libndi states do not match trajectory states.')
       end if
 
       if (size(energies) /= trajectory%NumStates) then
-         call FMS_DieError('Energy array from eT has the wrong dimension.')
+         call FMS_DieError('Energy array from libndi has the wrong dimension.')
       end if
 
       if (.not. allocated(trajectory%ElecStruc%PotEn)) then
@@ -118,10 +117,10 @@ contains
       trajectory%ElecStruc%PotEn(state_i) = gldEShift + energies(state_i)
       trajectory%ElecStruc%PotEn(state_j) = gldEShift + energies(state_j)
       trajectory%ESFlags%ZPotEnCurrent = .true.
-   end subroutine extract_energies_from_eT
+   end subroutine extract_energies_from_libndi
 
-   subroutine extract_coupling_from_eT(eT, trajectory, state_i, state_j)
-      class(es_backend), intent(inout) :: eT
+   subroutine extract_coupling_from_libndi(backend, trajectory, state_i, state_j)
+      class(es_backend), intent(inout) :: backend
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
 
@@ -133,10 +132,10 @@ contains
          trajectory%ElecStruc%DerivMat(state_i, state_j, :) = 0.0d0
          trajectory%ElecStruc%DerivMat(state_j, state_i, :) = 0.0d0
       else
-         nac = eT%get_nac()
+         nac = backend%get_nac()
 
          if (size(nac) /= 3 * trajectory%NumParticles) then
-            call FMS_DieError('NAC from eT has the wrong dimension.')
+            call FMS_DieError('NAC from libndi has the wrong dimension.')
          end if
 
          trajectory%ElecStruc%DerivMat(state_i, state_j, :) = nac
@@ -145,10 +144,10 @@ contains
 
       trajectory%ESFlags%ZDerivCurrent(state_i, state_j) = .true.
       trajectory%ESFlags%ZDerivCurrent(state_j, state_i) = .true.
-   end subroutine extract_coupling_from_eT
+   end subroutine extract_coupling_from_libndi
 
-   subroutine extract_gradient_from_eT(eT, trajectory, state_i, state_j)
-      class(es_backend), intent(inout) :: eT
+   subroutine extract_gradient_from_libndi(backend, trajectory, state_i, state_j)
+      class(es_backend), intent(inout) :: backend
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
 
@@ -156,15 +155,15 @@ contains
 
       call check_sanity_derivative_matrix(trajectory)
 
-      gradient = eT%get_gradient()
+      gradient = backend%get_gradient()
 
       if (size(gradient) /= 3 * trajectory%NumParticles) then
-         call FMS_DieError('Gradient from eT has the wrong dimension.')
+         call FMS_DieError('Gradient from libndi has the wrong dimension.')
       end if
 
       trajectory%ElecStruc%DerivMat(state_i, state_j, :) = gradient
       trajectory%ESFlags%ZDerivCurrent(state_i, state_j) = .true.
-   end subroutine extract_gradient_from_eT
+   end subroutine extract_gradient_from_libndi
 
    subroutine check_sanity_derivative_matrix(trajectory)
       type(T_Trajectory), intent(in) :: trajectory
@@ -181,4 +180,4 @@ contains
    end subroutine check_sanity_derivative_matrix
 #endif
 
-end module InterfaceeTModule
+end module InterfaceLibNDIModule
