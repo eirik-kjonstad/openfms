@@ -45,8 +45,7 @@ contains
                                   trajectory%ElecStruc%OldOrbitals, &
                                   int(trajectory%TrajID, kind=c_int), &
                                   real(trajectory%get_time(), kind=c_double), &
-                                  real(gldEShift, kind=c_double), &
-                                  int(fmiOut, kind=c_int))
+                                  real(gldEShift, kind=c_double))
       else
          backend = ndi_et_backend(int(state_i - 1, kind=c_int64_t), &
                                   int(state_j - 1, kind=c_int64_t), &
@@ -58,8 +57,7 @@ contains
                                   trajectory%ESFlags%zESExists, &
                                   trajectory_id=int(trajectory%TrajID, kind=c_int), &
                                   time=real(trajectory%get_time(), kind=c_double), &
-                                  energy_shift=real(gldEShift, kind=c_double), &
-                                  fmi_out=int(fmiOut, kind=c_int))
+                                  energy_shift=real(gldEShift, kind=c_double))
       end if
 
       call backend%run()
