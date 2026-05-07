@@ -202,7 +202,6 @@ contains
          eszPartialCharges = .false.
 
       case (LIBNDI)
-         call read_libndi_es_info()
          eszAnalyticForces = .true.
          eszNACoupVec = .true.
          esnOrbs = esNBasis
@@ -217,28 +216,4 @@ contains
       end select
 
    end subroutine FMS_ESInit
-
-   subroutine read_libndi_es_info()
-      use GlobalModule, only: FMS_DieError, fmiOut
-
-      integer :: iunit, ios
-      character(len=500) :: errmsg
-
-      open (newunit=iunit, file="ES_info.inp", status="old", action="read", &
-            iostat=ios, iomsg=errmsg)
-      if (ios /= 0) call FMS_DieError(trim(errmsg))
-
-      read (iunit, *, iostat=ios, iomsg=errmsg) esNBasis
-      if (ios /= 0) call FMS_DieError(trim(errmsg))
-
-      read (iunit, *, iostat=ios, iomsg=errmsg) esLCIVec
-      if (ios /= 0) call FMS_DieError(trim(errmsg))
-
-      close (iunit)
-
-      write (fmiOut, *) "Read ES and orbital info from libndi"
-      write (fmiOut, *) "Num orbitals = ", esNBasis
-      write (fmiOut, *) "Len CI vec = ", esLCIVec
-      flush (fmiOut)
-   end subroutine read_libndi_es_info
 end module ElecStrucModule

@@ -696,6 +696,7 @@ contains
       integer(kind=DefInt) :: nf ! unit number to write to
 ! WTF: We shouldn't just blidly ignore all errors!
       integer(kind=DefInt) :: ierr ! catch errors that may be thrown
+      integer(kind=DefInt) :: rows, cols
 
 ! set which file we are writing to
       nf = 6
@@ -703,18 +704,39 @@ contains
 
 3     format(10(1x, es15.8))
 
-      write (nf, *) "# Orbitals"
-      write (nf, 3, iostat=ierr) ES%OldOrbitals
-      write (nf, *) "# CI vectors"
-      write (nf, 3, iostat=ierr) ES%OldCIVecs
+      rows = 0
+      cols = 0
+      if (allocated(ES%OldOrbitals)) then
+         rows = size(ES%OldOrbitals, dim=1)
+         cols = size(ES%OldOrbitals, dim=2)
+         write (nf, *) "# Orbitals", rows, cols
+         write (nf, 3, iostat=ierr) ES%OldOrbitals
+      else
+         write (nf, *) "# Orbitals"
+      end if
+
+      rows = 0
+      cols = 0
+      if (allocated(ES%OldCIVecs)) then
+         rows = size(ES%OldCIVecs, dim=1)
+         cols = size(ES%OldCIVecs, dim=2)
+         write (nf, *) "# CI vectors", rows, cols
+         write (nf, 3, iostat=ierr) ES%OldCIVecs
+      else
+         write (nf, *) "# CI vectors"
+      end if
+
       write (nf, *) "# Overlap matrix"
       write (nf, 3, iostat=ierr) ES%OverlapMatrix
+
       write (nf, *) "# TC Blob"
-      write (nf, 3, iostat=ierr) ES%OldBlob
+      if (allocated(ES%OldBlob)) write (nf, 3, iostat=ierr) ES%OldBlob
+
       write (nf, *) "# MSPT2 Coeffs"
       write (nf, 3, iostat=ierr) ES%OldMSPT2C
+
       write (nf, *) "# Electronic Phases"
-      write (nf, *, iostat=ierr) ES%ElecPhase
+      if (allocated(ES%ElecPhase)) write (nf, *, iostat=ierr) ES%ElecPhase
 
       return
    end subroutine WriteElecStruc
@@ -722,12 +744,16 @@ contains
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    subroutine ReadElecStruc(ES, nfile_in)
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      use ElecStrucModule, only: esNBasis, esLCIVec
       type(T_ElecStruc), intent(inout) :: ES
       integer(kind=DefInt), optional :: nfile_in
 
       integer(kind=DefInt) :: nf ! unit number to write to
 ! WTF: We shouldn't just blidly ignore all errors!
       integer(kind=DefInt) :: ierr ! catch errors that may be thrown
+      integer(kind=DefInt) :: rows, cols, n_values
+      real(kind=DefReal), allocatable :: values(:)
+      character(len=500) :: header
 
 ! set which file we are writing to
       nf = 5
@@ -735,21 +761,177 @@ contains
 
 3     format(10(1x, es15.8))
 
-      read (nf, *)
-      read (nf, 3, iostat=ierr) ES%OldOrbitals
-      read (nf, *)
-      read (nf, 3, iostat=ierr) ES%OldCIVecs
-      read (nf, *)
+      read (nf, '(A)', iostat=ierr) header
+      if (ierr /= 0) call FMS_DieError("Error reading electronic-structure restart header")
+
+      call parse_matrix_header(header, "# Orbitals", rows, cols)
+      call read_real_block_until_header(nf, values, header)
+      n_values = size(values)
+      if (rows < 0 .or. cols < 0) then
+         rows = int(sqrt(real(n_values, kind=DefReal)), kind=DefInt)
+         cols = rows
+         if (rows * cols /= n_values) then
+            call FMS_DieError("Could not infer square orbital matrix size from restart file")
+         end if
+      end if
+      call set_matrix_from_block(ES%OldOrbitals, values, rows, cols, "orbital matrix")
+      esNBasis = rows
+
+      call parse_matrix_header(header, "# CI vectors", rows, cols)
+      call read_real_block_until_header(nf, values, header)
+      n_values = size(values)
+      if (rows < 0 .or. cols < 0) then
+         rows = size(ES%PotEn)
+         if (rows <= 0) call FMS_DieError("Could not infer CI vector dimensions from restart file")
+         if (mod(n_values, rows) /= 0) then
+            call FMS_DieError("CI vector block size is not divisible by number of states")
+         end if
+         cols = n_values / rows
+      end if
+      call set_matrix_from_block(ES%OldCIVecs, values, rows, cols, "CI vector matrix")
+      esLCIVec = cols
+
+      call require_header(header, "# Overlap matrix")
       read (nf, 3, iostat=ierr) ES%OverlapMatrix
-      read (nf, *)
-      read (nf, 3, iostat=ierr) ES%OldBlob
-      read (nf, *)
+      if (ierr /= 0) call FMS_DieError("Error reading overlap matrix from restart file")
+
+      read (nf, '(A)', iostat=ierr) header
+      if (ierr /= 0) call FMS_DieError("Error reading TC blob restart header")
+      call require_header(header, "# TC Blob")
+      call read_real_block_until_header(nf, values, header)
+      if (allocated(ES%OldBlob)) deallocate (ES%OldBlob)
+      if (size(values) > 0) then
+         allocate (ES%OldBlob(size(values)))
+         ES%OldBlob = values
+      end if
+
+      call require_header(header, "# MSPT2 Coeffs")
       read (nf, 3, iostat=ierr) ES%OldMSPT2C
-      read (nf, *)
+      if (ierr /= 0) call FMS_DieError("Error reading MSPT2 coefficients from restart file")
+
+      read (nf, '(A)', iostat=ierr) header
+      if (ierr /= 0) call FMS_DieError("Error reading electronic phase restart header")
+      call require_header(header, "# Electronic Phases")
 !DEBUG - changed v from read(nf,3,iostat=ierr)
-      read (nf, *, iostat=ierr) ES%ElecPhase
+      if (allocated(ES%ElecPhase)) then
+         read (nf, *, iostat=ierr) ES%ElecPhase
+         if (ierr /= 0) call FMS_DieError("Error reading electronic phases from restart file")
+      else
+         read (nf, '(A)', iostat=ierr) header
+         if (ierr == 0 .and. len_trim(header) > 0) backspace (nf)
+      end if
       return
    end subroutine ReadElecStruc
+
+   subroutine parse_matrix_header(header, label, rows, cols)
+      character(len=*), intent(in) :: header, label
+      integer(kind=DefInt), intent(out) :: rows, cols
+
+      integer(kind=DefInt) :: ios, start_pos
+      character(len=:), allocatable :: trimmed_header
+
+      call require_header(header, label)
+      rows = -1
+      cols = -1
+
+      trimmed_header = adjustl(header)
+      start_pos = len_trim(label) + 1
+      if (len_trim(trimmed_header) >= start_pos) then
+         read (trimmed_header(start_pos:), *, iostat=ios) rows, cols
+         if (ios /= 0) then
+            rows = -1
+            cols = -1
+         end if
+      end if
+   end subroutine parse_matrix_header
+
+   subroutine require_header(header, label)
+      character(len=*), intent(in) :: header, label
+
+      if (index(adjustl(header), trim(label)) /= 1) then
+         call FMS_DieError("Unsupported restart trajectory format: expected '"//trim(label)//"'")
+      end if
+   end subroutine require_header
+
+   subroutine read_real_block_until_header(nf, values, next_header)
+      integer(kind=DefInt), intent(in) :: nf
+      real(kind=DefReal), allocatable, intent(out) :: values(:)
+      character(len=*), intent(out) :: next_header
+
+      integer(kind=DefInt) :: ios
+      character(len=1000) :: line
+
+      allocate (values(0))
+      next_header = ''
+
+      do
+         read (nf, '(A)', iostat=ios) line
+         if (ios /= 0) exit
+         if (len_trim(line) == 0) cycle
+
+         if (index(adjustl(line), "#") == 1) then
+            next_header = line
+            exit
+         end if
+
+         call append_real_values_from_line(values, line)
+      end do
+   end subroutine read_real_block_until_header
+
+   subroutine append_real_values_from_line(values, line)
+      real(kind=DefReal), allocatable, intent(inout) :: values(:)
+      character(len=*), intent(in) :: line
+
+      integer(kind=DefInt) :: pos, first, last, line_len, old_size
+      real(kind=DefReal) :: value
+      real(kind=DefReal), allocatable :: tmp(:)
+      character(len=80) :: token
+
+      line_len = len_trim(line)
+      pos = 1
+      do while (pos <= line_len)
+         do while (pos <= line_len .and. (line(pos:pos) == ' ' .or. line(pos:pos) == char(9)))
+            pos = pos + 1
+         end do
+         if (pos > line_len) exit
+
+         first = pos
+         do while (pos <= line_len .and. line(pos:pos) /= ' ' .and. line(pos:pos) /= char(9))
+            pos = pos + 1
+         end do
+         last = pos - 1
+
+         token = line(first:last)
+         read (token, *) value
+
+         old_size = size(values)
+         allocate (tmp(old_size + 1))
+         if (old_size > 0) tmp(1:old_size) = values
+         tmp(old_size + 1) = value
+         call move_alloc(tmp, values)
+      end do
+   end subroutine append_real_values_from_line
+
+   subroutine set_matrix_from_block(matrix, values, rows, cols, name)
+      real(kind=DefReal), allocatable, intent(inout) :: matrix(:, :)
+      real(kind=DefReal), intent(in) :: values(:)
+      integer(kind=DefInt), intent(in) :: rows, cols
+      character(len=*), intent(in) :: name
+
+      if (rows < 0 .or. cols < 0) then
+         call FMS_DieError("Invalid dimensions for "//trim(name)//" in restart file")
+      end if
+
+      if (size(values) /= rows * cols) then
+         call FMS_DieError("Wrong number of values for "//trim(name)//" in restart file")
+      end if
+
+      if (allocated(matrix)) deallocate (matrix)
+      if (rows > 0 .and. cols > 0) then
+         allocate (matrix(rows, cols))
+         matrix = reshape(values, shape(matrix))
+      end if
+   end subroutine set_matrix_from_block
 
 ! * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 !           PARTICLE
