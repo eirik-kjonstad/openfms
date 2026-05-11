@@ -1,4 +1,4 @@
-- libndi
-   use scc/cc
-   scc energy threshold: 0.3d0 ! SCC when < 0.3 eV
-   enforce coupling i < j
+[et.scc]
+mode = "adaptive"
+energy_threshold_ev = 0.3
+enforce_coupling_i_lt_j = true

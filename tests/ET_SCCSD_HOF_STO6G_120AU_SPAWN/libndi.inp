@@ -1,2 +1,2 @@
-- libndi
-   use scc
+[et.scc]
+mode = "always"
