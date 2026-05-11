@@ -12,9 +12,6 @@
    residual threshold: 1.0d-12
    response threshold: 1.0d-10
 
-- fms
-   use scc
-
 - solver scf
    residual threshold: 1.0d-11
    gradient response threshold: 1.0d-11
@@ -34,4 +31,3 @@ basis: cc-pvdz
 O   0.00000  0.00000  0.00000
 H   1.00000  0.00000  0.00000
 F   0.00000  1.00000  0.00000
-

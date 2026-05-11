@@ -1,0 +1,3 @@
+- libndi
+   use scc/cc
+   scc energy threshold: 0.3d0 ! SCC when < 0.3 eV
