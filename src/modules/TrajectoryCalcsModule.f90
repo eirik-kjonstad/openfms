@@ -1022,7 +1022,6 @@ contains
       do IState = 1, T1%NumStates
          SCI_II = dot_product(CIV(IState, :), OCIV(IState, :))
          if (SCI_II < 0.0d0) then
-            write (6, '("  Sign of CIVecs changed in state",i3)') iState
             T1%ElecStruc%ElecPhase(iState) = -1.0d0 * T1%ElecStruc%ElecPhase(iState)
          end if
       end do

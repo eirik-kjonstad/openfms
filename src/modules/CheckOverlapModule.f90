@@ -70,7 +70,6 @@ contains
          do IState = 1, T1%NumStates
             SCI_II = SMat(IState, IState)
             if (SCI_II < 0.0d0) then
-               write (fmiOut, '("  Sign of CIVecs changed in state",i3)') IState
                T1%ElecStruc%ElecPhase(IState) = -T1%ElecStruc%ElecPhase(IState)
             end if
          end do

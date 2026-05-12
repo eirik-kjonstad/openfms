@@ -1,2 +1,5 @@
+[et]
+mute_et_log = true
+
 [et.scc]
 mode = "always"
