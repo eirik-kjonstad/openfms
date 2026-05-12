@@ -124,7 +124,7 @@ function clean {
 # List of all possible FMS and electronic-structure scratch/output files.
 # Used by `make testclean` to cleanup test directories.
 # TODO!
-output_files=(?.dat CFxn.dat SDot.dat fort.0 Out.xyz forces.*.xyz positions.*.xyz positions.*.dcd *.[1-9] *.out *.log Checkpoint.txt Last_Bundle.txt libndi_scc_checkpoint_state libndi_scc_checkpoint_state.*.snapshot *_traj* cc_pes scc_pes orbital_coefficients* restarted_orbital_coefficients* ci_vectors* amplitudes*)
+output_files=(?.dat CFxn.dat SDot.dat libndi.et_scc_cc_backend_decision.dat fort.0 Out.xyz forces.*.xyz positions.*.xyz positions.*.dcd *.[1-9] *.out *.log Checkpoint.txt Last_Bundle.txt libndi_scc_checkpoint_state libndi_scc_checkpoint_state.*.snapshot *_traj* cc_pes scc_pes orbital_coefficients* restarted_orbital_coefficients* ci_vectors* amplitudes*)
 
 # Run all tests
 if [[ $TESTS = "all" ]];then

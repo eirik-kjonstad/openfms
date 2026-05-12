@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [[ "$1" = "clean" ]]; then
-  rm -f BackendDecisionSummary.dat FMS.out err.out libndi-eT.out
+  rm -f BackendDecisionSummary.dat libndi.et_scc_cc_backend_decision.dat FMS.out err.out libndi-eT.out
   exit 0
 fi
 
@@ -33,26 +33,28 @@ function emit_summary() {
   print "cc_to_scc_transitions", cc_to_scc + 0
   print "scc_to_cc_transitions", scc_to_cc + 0
 }
-/SCC enabled in trajectory:/ { prev_scc = yn($NF) }
-/run: about to run CC path/ {
+/^#/ { next }
+NF == 0 { next }
+{
+  path = $3
+  prev_scc = yn($4)
+  restart = yn($5)
+}
+path == "CC" {
   cc++
   if (prev_scc == "T") cc_prev_t++; else cc_prev_f++
   if (last_path == "SCC") scc_to_cc++
   last_path = "CC"
 }
-/run: about to run SCC path/ {
-  pending_scc_prev = prev_scc
+path == "SCC" {
+  scc++
   if (last_path == "CC") cc_to_scc++
   last_path = "SCC"
-}
-/Restart SCCSD calculation:/ {
-  scc++
-  restart = yn($NF)
   if (restart == "T") scc_rt++; else scc_rf++
-  if (pending_scc_prev == "T" && restart == "T") scc_prev_t_rt++
-  if (pending_scc_prev == "T" && restart == "F") scc_prev_t_rf++
-  if (pending_scc_prev != "T" && restart == "T") scc_prev_f_rt++
-  if (pending_scc_prev != "T" && restart == "F") scc_prev_f_rf++
+  if (prev_scc == "T" && restart == "T") scc_prev_t_rt++
+  if (prev_scc == "T" && restart == "F") scc_prev_t_rf++
+  if (prev_scc != "T" && restart == "T") scc_prev_f_rt++
+  if (prev_scc != "T" && restart == "F") scc_prev_f_rf++
 }
 END { emit_summary() }
-' "$ET_LOG_FILE" > BackendDecisionSummary.dat
+' libndi.et_scc_cc_backend_decision.dat > BackendDecisionSummary.dat
