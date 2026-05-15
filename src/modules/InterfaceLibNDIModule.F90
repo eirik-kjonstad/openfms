@@ -19,8 +19,8 @@ contains
       !!
       !! RunLibNDI
       !!
-      !! Requests electronic structure calculation (using the eT program) from LibNDI 
-      !! and extracts the required data (energies, gradients, derivative coupling elements). 
+      !! Requests electronic structure calculation (using the eT program) from LibNDI
+      !! and extracts the required data (energies, gradients, derivative coupling elements).
       !!
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
@@ -32,7 +32,7 @@ contains
       real(kind=c_double), allocatable :: geometry(:)
 
       allocate(geometry(3 * trajectory%NumParticles))
-      
+
       geometry = trajectory%get_pos()
 
       if (trajectory%ESFlags%zESExists) then
@@ -110,18 +110,20 @@ contains
       ! Retrieve state overlap matrix SMat_ij = < prev_i(x0) | current_j(x) >
       SMat = backend%get_state_overlap_matrix()
 
-      ! CheckOverlap may change FMS_StepRejected() to true if 
+      ! CheckOverlap may change FMS_StepRejected() to true if
       ! we jump an intersection
       call FMS_CheckOverlap(trajectory, SMat, trajectory%NumStates)
 
-      if (.not. (FMS_StepRejected() .or. backend%reject_step())) then
+      if (.not. (FMS_StepRejected() .or. backend%step_rejected())) then
 
          call extract_energies_from_libndi(backend, trajectory, state_i, state_j)
 
          if (calculate_gradient) call extract_gradient_from_libndi(backend, trajectory, state_i, state_j)
          if (calculate_coupling) call extract_coupling_from_libndi(backend, trajectory, state_i, state_j)
 
-         call backend%record_accepted_backend_request()
+         ! Tell the backend that we are accepting the step
+         ! (used to preserve previous accepted state)
+         call backend%commit_accepted_step()
 
          trajectory%ElecStruc%OldOrbitals = backend%get_previous_orbitals()
          trajectory%ElecStruc%OldCIVecs = transpose(backend%get_previous_state_vectors())

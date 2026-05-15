@@ -1,6 +1,3 @@
-[et]
-mute_et_log = true
-
 [et.scc]
 mode = "adaptive"
 energy_threshold_ev = 0.3
