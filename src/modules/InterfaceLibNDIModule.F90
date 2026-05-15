@@ -28,26 +28,29 @@ contains
 
 #ifdef OPENFMS_ENABLE_LIBNDI
       type(ndi_backend) :: backend
-      real(kind=c_double), allocatable :: geometry(:)
+      real(kind=c_double), dimension(:), allocatable :: molecular_geometry(:)
 
-      allocate(geometry(3 * trajectory%NumParticles))
-      geometry = trajectory%get_pos()
+      molecular_geometry = trajectory%get_pos()
 
+      ! Create eT backend and pass electronic structure request information
       backend = ndi_et_backend(state_i=int(state_i, kind=c_int64_t), &
                                state_j=int(state_j, kind=c_int64_t), &
                                calculate_coupling=calculate_coupling, &
                                calculate_gradient=calculate_gradient, &
                                n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
                                n_states=int(trajectory%NumStates, kind=c_int64_t), &
-                               geometry=geometry, &
+                               geometry=molecular_geometry, &
                                exists_previous_wavefunction=trajectory%ESFlags%zESExists, &
                                previous_state_vectors=trajectory%ElecStruc%OldCIVecs, &
                                previous_orbitals=trajectory%ElecStruc%OldOrbitals, &
                                id=int(trajectory%TrajID, kind=c_int), &
                                time=real(trajectory%get_time(), kind=c_double))
 
+      ! Run eT
       call backend%run()
 
+      ! After run, the data can now be extracted from the backend
+      ! and stored in the trajectory
       call extract_data_from_backend(backend, &
                                      trajectory, &
                                      state_i, &
@@ -56,8 +59,6 @@ contains
                                      calculate_gradient)
 
       call backend%destroy()
-
-      deallocate(geometry)
 
 #else
       call FMS_DieError('OpenFMS was built without the LibNDI backend.')
@@ -82,7 +83,7 @@ contains
       logical, intent(in) :: calculate_coupling
       logical, intent(in) :: calculate_gradient
 
-      real(kind=DefReal), allocatable :: SMat(:, :)
+      real(kind=DefReal), dimension(:,:), allocatable :: SMat
 
       ! Retrieve state overlap matrix
       ! S_ij = < prev_i(x0) | current_j(x) >
@@ -91,9 +92,15 @@ contains
       ! CheckOverlap may make FMS_StepRejected() => true e.g. in case of intersection jumps
       call FMS_CheckOverlap(trajectory, SMat, trajectory%NumStates)
 
-      if (.not. (FMS_StepRejected() .or. backend%step_rejected())) then
+      if (FMS_StepRejected() .or. backend%step_rejected()) then
+
+          write(fmiOut, *)"Step rejected!"
+          flush(fmiOut)
+
+      else
 
          call extract_energies_from_backend(backend, trajectory, state_i, state_j)
+
          if (calculate_gradient) call extract_gradient_from_backend(backend, trajectory, state_i, state_j)
          if (calculate_coupling) call extract_coupling_from_backend(backend, trajectory, state_i, state_j)
 
@@ -106,14 +113,9 @@ contains
          trajectory%ElecStruc%OldOrbitals = backend%get_orbitals()
          trajectory%ElecStruc%OldCIVecs = transpose(backend%get_state_vectors())
 
-      else
-
-         write(fmiOut, *)"Step rejected!"
-         flush(fmiOut)
+         trajectory%ESFlags%zESExists = .true.
 
       end if
-
-      trajectory%ESFlags%zESExists = .true.
 
    end subroutine extract_data_from_backend
 
