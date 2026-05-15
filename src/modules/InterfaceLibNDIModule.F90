@@ -13,26 +13,29 @@ module InterfaceLibNDIModule
 
 contains
 
-   ! Public subroutine must be compiled even with OPENFMS_ENABLE_LIBNDI=false
    subroutine RunLibNDI(trajectory, state_i, state_j, calculate_coupling, calculate_gradient)
       !!
-      !! RunLibNDI
+      !! Requests electronic structure calculation from LibNDI
+      !! and extracts the required data (energies, gradients, derivative coupling elements)
       !!
-      !! Requests electronic structure calculation (using the eT program) from LibNDI
-      !! and extracts the required data (energies, gradients, derivative coupling elements).
+      !! Currently, only the eT electronic structure program is supported as a backend in LibNDI.
       !!
       type(T_Trajectory), intent(inout) :: trajectory
+
       integer(kind=DefInt), intent(in) :: state_i, state_j
+
       logical, intent(in) :: calculate_coupling
       logical, intent(in) :: calculate_gradient
 
+      ! Only compile communication with LibNDI
+      ! when it is enabled in OpenFMS
 #ifdef OPENFMS_ENABLE_LIBNDI
       type(ndi_backend) :: backend
       real(kind=c_double), dimension(:), allocatable :: molecular_geometry(:)
 
+      ! Create eT backend and pass electronic structure request information
       molecular_geometry = trajectory%get_pos()
 
-      ! Create eT backend and pass electronic structure request information
       backend = ndi_et_backend(state_i=int(state_i, kind=c_int64_t), &
                                state_j=int(state_j, kind=c_int64_t), &
                                calculate_coupling=calculate_coupling, &
@@ -46,17 +49,17 @@ contains
                                id=int(trajectory%TrajID, kind=c_int), &
                                time=real(trajectory%get_time(), kind=c_double))
 
-      ! Run eT
+      ! Run electronic structure calculation
       call backend%run()
 
       ! After run, the data can now be extracted from the backend
       ! and stored in the trajectory
-      call extract_data_from_backend(backend, &
-                                     trajectory, &
-                                     state_i, &
-                                     state_j, &
-                                     calculate_coupling, &
-                                     calculate_gradient)
+      call extract_electronic_structure_data_from_backend(backend, &
+                                                          trajectory, &
+                                                          state_i, &
+                                                          state_j, &
+                                                          calculate_coupling, &
+                                                          calculate_gradient)
 
       call backend%destroy()
 
@@ -67,14 +70,14 @@ contains
    end subroutine RunLibNDI
 
 
-   ! Private helper routines only compiled when OPENFMS_ENABLE_LIBNDI=true
+   ! Private helper routines only compiled when LibNDI is enabled
 #ifdef OPENFMS_ENABLE_LIBNDI
-   subroutine extract_data_from_backend(backend, &
-                                        trajectory, &
-                                        state_i, &
-                                        state_j, &
-                                        calculate_coupling, &
-                                        calculate_gradient)
+   subroutine extract_electronic_structure_data_from_backend(backend, &
+                                                             trajectory, &
+                                                             state_i, &
+                                                             state_j, &
+                                                             calculate_coupling, &
+                                                             calculate_gradient)
 
       type(ndi_backend), intent(inout) :: backend
 
@@ -83,7 +86,7 @@ contains
       logical, intent(in) :: calculate_coupling
       logical, intent(in) :: calculate_gradient
 
-      real(kind=DefReal), dimension(:,:), allocatable :: SMat
+      real(kind=DefReal), dimension(:, :), allocatable :: SMat
 
       ! Retrieve state overlap matrix
       ! S_ij = < prev_i(x0) | current_j(x) >
@@ -94,15 +97,20 @@ contains
 
       if (FMS_StepRejected() .or. backend%step_rejected()) then
 
-          write(fmiOut, *)"Step rejected!"
-          flush(fmiOut)
+         write(fmiOut, *)"Step rejected!"
+         flush(fmiOut)
 
       else
 
          call extract_energies_from_backend(backend, trajectory, state_i, state_j)
 
-         if (calculate_gradient) call extract_gradient_from_backend(backend, trajectory, state_i, state_j)
-         if (calculate_coupling) call extract_coupling_from_backend(backend, trajectory, state_i, state_j)
+         if (calculate_gradient) then
+            call extract_gradient_from_backend(backend, trajectory, state_i, state_j)
+         end if
+
+         if (calculate_coupling) then
+            call extract_derivative_coupling_from_backend(backend, trajectory, state_i, state_j)
+         end if
 
          ! Tell the backend that we are accepting the step
          ! This lets the backend store variables for later steps with same ID,
@@ -117,7 +125,7 @@ contains
 
       end if
 
-   end subroutine extract_data_from_backend
+   end subroutine extract_electronic_structure_data_from_backend
 
 
    subroutine extract_energies_from_backend(backend, trajectory, state_i, state_j)
@@ -142,7 +150,7 @@ contains
    end subroutine extract_energies_from_backend
 
 
-   subroutine extract_coupling_from_backend(backend, trajectory, state_i, state_j)
+   subroutine extract_derivative_coupling_from_backend(backend, trajectory, state_i, state_j)
 
       type(ndi_backend), intent(inout) :: backend
       type(T_Trajectory), intent(inout) :: trajectory
@@ -157,7 +165,7 @@ contains
       trajectory%ESFlags%ZDerivCurrent(state_i, state_j) = .true.
       trajectory%ESFlags%ZDerivCurrent(state_j, state_i) = .true.
 
-   end subroutine extract_coupling_from_backend
+   end subroutine extract_derivative_coupling_from_backend
 
 
    subroutine extract_gradient_from_backend(backend, trajectory, state_i, state_j)
