@@ -33,35 +33,18 @@ contains
       allocate(geometry(3 * trajectory%NumParticles))
       geometry = trajectory%get_pos()
 
-      if (trajectory%ESFlags%zESExists) then
-
-         backend = ndi_et_backend(state_i=int(state_i, kind=c_int64_t), &
-                                  state_j=int(state_j, kind=c_int64_t), &
-                                  calculate_coupling=calculate_coupling, &
-                                  calculate_gradient=calculate_gradient, &
-                                  n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
-                                  n_states=int(trajectory%NumStates, kind=c_int64_t), &
-                                  geometry=geometry, &
-                                  exists_previous_wavefunction=trajectory%ESFlags%zESExists, &
-                                  previous_state_vectors=trajectory%ElecStruc%OldCIVecs, &
-                                  previous_orbitals=trajectory%ElecStruc%OldOrbitals, &
-                                  id=int(trajectory%TrajID, kind=c_int), &
-                                  time=real(trajectory%get_time(), kind=c_double))
-
-      else
-
-         backend = ndi_et_backend(state_i=int(state_i, kind=c_int64_t), &
-                                  state_j=int(state_j, kind=c_int64_t), &
-                                  calculate_coupling=calculate_coupling, &
-                                  calculate_gradient=calculate_gradient, &
-                                  n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
-                                  n_states=int(trajectory%NumStates, kind=c_int64_t), &
-                                  geometry=geometry, &
-                                  exists_previous_wavefunction=trajectory%ESFlags%zESExists, &
-                                  id=int(trajectory%TrajID, kind=c_int), &
-                                  time=real(trajectory%get_time(), kind=c_double))
-
-      end if
+      backend = ndi_et_backend(state_i=int(state_i, kind=c_int64_t), &
+                               state_j=int(state_j, kind=c_int64_t), &
+                               calculate_coupling=calculate_coupling, &
+                               calculate_gradient=calculate_gradient, &
+                               n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
+                               n_states=int(trajectory%NumStates, kind=c_int64_t), &
+                               geometry=geometry, &
+                               exists_previous_wavefunction=trajectory%ESFlags%zESExists, &
+                               previous_state_vectors=trajectory%ElecStruc%OldCIVecs, &
+                               previous_orbitals=trajectory%ElecStruc%OldOrbitals, &
+                               id=int(trajectory%TrajID, kind=c_int), &
+                               time=real(trajectory%get_time(), kind=c_double))
 
       call backend%run()
 
