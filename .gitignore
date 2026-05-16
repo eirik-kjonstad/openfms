@@ -42,6 +42,9 @@ tests/*/*.[1-9]
 # Keep test fixtures, scripts, and references visible for review.
 tests/ET_*/*_traj*
 tests/ET_*/BackendDecisionSummary.dat
+tests/ET_*/*_id*
+tests/ET_*/libndi-pes.csv
+tests/ET_*/libndi_scc_checkpoint_state
 !tests/ET_*/*.ref
 !tests/ET_*/test.sh
 !tests/ET_*/eT.inp
