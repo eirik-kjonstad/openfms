@@ -26,6 +26,7 @@
 - solver cc response
    gradient response threshold: 1.0d-10
 
+! Dummy geometry: coordinates are placeholders. The true initial geometry is in Geometry.dat
 - geometry
 basis: cc-pvdz
 O   0.00000  0.00000  0.00000
