@@ -4,7 +4,7 @@ module InterfaceLibNDIModule
    use CheckOverlapModule, only: FMS_CheckOverlap
 #ifdef OPENFMS_ENABLE_LIBNDI
    use iso_c_binding, only: c_double, c_int, c_int64_t
-   use ndi_fortran_api, only: ndi_backend, ndi_et_backend
+   use ndi_fortran_api, only: ndi_backend
 #endif
    implicit none
    private
@@ -36,18 +36,19 @@ contains
       ! Create eT backend and pass electronic structure request information
       molecular_geometry = trajectory%get_pos()
 
-      backend = ndi_et_backend(state_i=int(state_i, kind=c_int64_t), &
-                               state_j=int(state_j, kind=c_int64_t), &
-                               calculate_coupling=calculate_coupling, &
-                               calculate_gradient=calculate_gradient, &
-                               n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
-                               n_states=int(trajectory%NumStates, kind=c_int64_t), &
-                               geometry=molecular_geometry, &
-                               exists_previous_wavefunction=trajectory%ESFlags%zESExists, &
-                               previous_state_vectors=trajectory%ElecStruc%OldCIVecs, &
-                               previous_orbitals=trajectory%ElecStruc%OldOrbitals, &
-                               id=int(trajectory%TrajID, kind=c_int), &
-                               time=real(trajectory%get_time(), kind=c_double))
+      backend = ndi_backend("et", &
+                            state_i=int(state_i, kind=c_int64_t), &
+                            state_j=int(state_j, kind=c_int64_t), &
+                            calculate_coupling=calculate_coupling, &
+                            calculate_gradient=calculate_gradient, &
+                            n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
+                            n_states=int(trajectory%NumStates, kind=c_int64_t), &
+                            geometry=molecular_geometry, &
+                            exists_previous_wavefunction=trajectory%ESFlags%zESExists, &
+                            previous_state_vectors=trajectory%ElecStruc%OldCIVecs, &
+                            previous_orbitals=trajectory%ElecStruc%OldOrbitals, &
+                            id=int(trajectory%TrajID, kind=c_int), &
+                            time=real(trajectory%get_time(), kind=c_double))
 
       ! Run electronic structure calculation
       call backend%run()
