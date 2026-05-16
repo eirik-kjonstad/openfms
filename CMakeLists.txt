@@ -28,7 +28,27 @@ if(NOT OPENFMS_BACKEND STREQUAL "zero" AND NOT OPENFMS_BACKEND STREQUAL "libndi"
 endif()
 
 if(OPENFMS_BACKEND STREQUAL "libndi")
-  find_package(libndi REQUIRED)
+  find_package(libndi QUIET)
+  if(NOT libndi_FOUND)
+    message(FATAL_ERROR
+      "OPENFMS_BACKEND=libndi requires the libndi CMake package, but CMake "
+      "could not find it.\n"
+      "Install libndi first, then configure OpenFMS with one of:\n"
+      "  cmake -S . -B build -DOPENFMS_BACKEND=libndi "
+      "-DCMAKE_PREFIX_PATH=/path/to/libndi/install\n"
+      "  cmake -S . -B build -DOPENFMS_BACKEND=libndi "
+      "-Dlibndi_DIR=/path/to/libndiConfig.cmake\n"
+      "Make sure OpenFMS and libndi are built with compatible Fortran "
+      "compilers and runtime libraries."
+    )
+  endif()
+  if(NOT TARGET libndi::libndi)
+    message(FATAL_ERROR
+      "CMake found libndi, but the package does not provide the expected "
+      "imported target libndi::libndi. Please use a libndi installation that "
+      "exports a CMake package compatible with OpenFMS."
+    )
+  endif()
 endif()
 
 # Source and compiler configuration
