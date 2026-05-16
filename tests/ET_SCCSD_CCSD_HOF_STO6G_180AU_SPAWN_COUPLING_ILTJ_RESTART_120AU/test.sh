@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [[ "$1" = "clean" ]]; then
-  rm -f BackendDecisionSummary.dat libndi.et_scc_cc_backend_decision.dat FMS.out err.out libndi-eT.out
+  rm -f BackendDecisionSummary.dat *et_scc_cc*decision.dat FMS.out err.out et_scc_cc_provider.out
   exit 0
 fi
 
@@ -14,8 +14,7 @@ if [[ ! -f $FMSEXE ]]; then
   exit 1
 fi
 
-ET_LOG_FILE=${NDI_ET_LOG_FILE:-libndi-eT.out}
-NDI_ET_LOG_FILE=$ET_LOG_FILE "$FMSEXE" &> err.out
+"$FMSEXE" &> err.out
 
 awk '
 function yn(v) { return v ~ /T/ ? "T" : "F" }
@@ -57,4 +56,4 @@ path == "SCC" {
   if (prev_scc != "T" && restart == "F") scc_prev_f_rf++
 }
 END { emit_summary() }
-' libndi.et_scc_cc_backend_decision.dat > BackendDecisionSummary.dat
+' et_scc_cc_provider_decision.dat > BackendDecisionSummary.dat

@@ -124,7 +124,7 @@ function clean {
 # List of all possible FMS and electronic-structure scratch/output files.
 # Used by `make testclean` to cleanup test directories.
 # TODO!
-output_files=(?.dat CFxn.dat SDot.dat libndi.et_scc_cc_backend_decision.dat fort.0 Out.xyz forces.*.xyz positions.*.xyz positions.*.dcd *.[1-9] *.out *.log Checkpoint.txt Last_Bundle.txt libndi_scc_checkpoint_state libndi_scc_checkpoint_state.*.snapshot *_traj* cc_pes scc_pes orbital_coefficients* restarted_orbital_coefficients* ci_vectors* amplitudes*)
+output_files=(?.dat CFxn.dat SDot.dat *et_scc_cc*decision.dat fort.0 Out.xyz forces.*.xyz positions.*.xyz positions.*.dcd *.[1-9] *.out *.log Checkpoint.txt Last_Bundle.txt *-pes.csv *_checkpoint_state *_checkpoint_state.*.snapshot *_state_* *_traj* cc_pes scc_pes orbital_coefficients* restarted_orbital_coefficients* ci_vectors* amplitudes*)
 
 # Run all tests
 if [[ $TESTS = "all" ]];then
@@ -171,8 +171,8 @@ do
    if [[ -f Checkpoint.txt.initial ]]; then
       cp Checkpoint.txt.initial Checkpoint.txt
    fi
-   if [[ -f libndi_scc_checkpoint_state.initial ]]; then
-      cp libndi_scc_checkpoint_state.initial libndi_scc_checkpoint_state
+   if [[ -f et_scc_cc_checkpoint_state.initial ]]; then
+      cp et_scc_cc_checkpoint_state.initial et_scc_cc_checkpoint_state
    fi
 
    # Don't exit on errors in the rest of the script, since fms invocation can fail
