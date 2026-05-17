@@ -33,22 +33,25 @@ contains
       type(ndi_backend) :: backend
       real(kind=c_double), dimension(:), allocatable :: molecular_geometry(:)
 
+      ! Error out if OpenFMS is calling this function with unexpected arguments
+      if (calculate_gradient .and. calculate_coupling) &
+         call FMS_DieError('OpenFMS unexpectedly requested both gradient and coupling.')
+
+      if (calculate_gradient .and. state_i /= state_j) &
+         call FMS_DieError('OpenFMS requested gradient but state_i /= state_j.')
+
+      if (calculate_coupling .and. state_i == state_j) &
+         call FMS_DieError('OpenFMS requested coupling but state_i = state_j.')
+
       ! Create eT backend and pass electronic structure request information
       molecular_geometry = trajectory%get_pos()
 
-      backend = ndi_backend("et", &
-                            state_i=int(state_i, kind=c_int64_t), &
-                            state_j=int(state_j, kind=c_int64_t), &
-                            calculate_coupling=calculate_coupling, &
-                            calculate_gradient=calculate_gradient, &
-                            n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
-                            n_states=int(trajectory%NumStates, kind=c_int64_t), &
-                            geometry=molecular_geometry, &
-                            exists_previous_wavefunction=trajectory%ESFlags%zESExists, &
-                            previous_state_vectors=trajectory%ElecStruc%OldCIVecs, &
-                            previous_orbitals=trajectory%ElecStruc%OldOrbitals, &
-                            id=int(trajectory%TrajID, kind=c_int), &
-                            time=real(trajectory%get_time(), kind=c_double))
+      backend = create_libndi_backend(trajectory, &
+                                      molecular_geometry, &
+                                      state_i, &
+                                      state_j, &
+                                      calculate_coupling, &
+                                      calculate_gradient)
 
       ! Run electronic structure calculation
       call backend%run()
@@ -73,6 +76,76 @@ contains
 
    ! Private helper routines only compiled when LibNDI is enabled
 #ifdef OPENFMS_ENABLE_LIBNDI
+   pure function as_c_int(value) result(c_value)
+
+      integer(kind=DefInt), intent(in) :: value
+      integer(kind=c_int64_t) :: c_value
+
+      c_value = int(value, kind=c_int64_t)
+
+   end function as_c_int
+
+
+   function create_libndi_backend(trajectory, &
+                                  molecular_geometry, &
+                                  state_i, &
+                                  state_j, &
+                                  calculate_coupling, &
+                                  calculate_gradient) result(backend)
+
+      type(T_Trajectory), intent(in) :: trajectory
+      real(kind=c_double), dimension(:), intent(in) :: molecular_geometry
+      integer(kind=DefInt), intent(in) :: state_i, state_j
+      logical, intent(in) :: calculate_coupling
+      logical, intent(in) :: calculate_gradient
+
+      type(ndi_backend) :: backend
+
+      character(len=2), parameter :: backend_name = "et"
+
+      if (calculate_gradient) then
+
+         backend = ndi_backend(backend_name, &
+                               n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
+                               n_states=int(trajectory%NumStates, kind=c_int64_t), &
+                               geometry=molecular_geometry, &
+                               exists_previous_wavefunction=trajectory%ESFlags%zESExists, &
+                               previous_state_vectors=trajectory%ElecStruc%OldCIVecs, &
+                               previous_orbitals=trajectory%ElecStruc%OldOrbitals, &
+                               id=int(trajectory%TrajID, kind=c_int), &
+                               time=real(trajectory%get_time(), kind=c_double), &
+                               gradient=[as_c_int(state_i)])
+
+      else if (calculate_coupling) then
+
+         backend = ndi_backend(backend_name, &
+                               n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
+                               n_states=int(trajectory%NumStates, kind=c_int64_t), &
+                               geometry=molecular_geometry, &
+                               exists_previous_wavefunction=trajectory%ESFlags%zESExists, &
+                               previous_state_vectors=trajectory%ElecStruc%OldCIVecs, &
+                               previous_orbitals=trajectory%ElecStruc%OldOrbitals, &
+                               id=int(trajectory%TrajID, kind=c_int), &
+                               time=real(trajectory%get_time(), kind=c_double), &
+                               coupling=[as_c_int(state_i), as_c_int(state_j)])
+
+      else
+
+         backend = ndi_backend(backend_name, &
+                               n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
+                               n_states=int(trajectory%NumStates, kind=c_int64_t), &
+                               geometry=molecular_geometry, &
+                               exists_previous_wavefunction=trajectory%ESFlags%zESExists, &
+                               previous_state_vectors=trajectory%ElecStruc%OldCIVecs, &
+                               previous_orbitals=trajectory%ElecStruc%OldOrbitals, &
+                               id=int(trajectory%TrajID, kind=c_int), &
+                               time=real(trajectory%get_time(), kind=c_double))
+
+      end if
+
+   end function create_libndi_backend
+
+
    subroutine extract_electronic_structure_data_from_backend(backend, &
                                                              trajectory, &
                                                              state_i, &
@@ -106,7 +179,7 @@ contains
          call extract_energies_from_backend(backend, trajectory, state_i, state_j)
 
          if (calculate_gradient) then
-            call extract_gradient_from_backend(backend, trajectory, state_i, state_j)
+            call extract_gradient_from_backend(backend, trajectory, state_i)
          end if
 
          if (calculate_coupling) then
@@ -159,7 +232,7 @@ contains
 
       real(kind=DefReal), allocatable :: nac(:)
 
-      nac = backend%get_nac()
+      nac = backend%get_coupling(as_c_int(state_i), as_c_int(state_j))
       trajectory%ElecStruc%DerivMat(state_i, state_j, :) = nac
       trajectory%ElecStruc%DerivMat(state_j, state_i, :) = - nac
 
@@ -169,18 +242,18 @@ contains
    end subroutine extract_derivative_coupling_from_backend
 
 
-   subroutine extract_gradient_from_backend(backend, trajectory, state_i, state_j)
+   subroutine extract_gradient_from_backend(backend, trajectory, state_i)
 
       type(ndi_backend), intent(inout) :: backend
       type(T_Trajectory), intent(inout) :: trajectory
-      integer(kind=DefInt), intent(in) :: state_i, state_j
+      integer(kind=DefInt), intent(in) :: state_i
 
       real(kind=DefReal), allocatable :: gradient(:)
 
-      gradient = backend%get_gradient()
-      trajectory%ElecStruc%DerivMat(state_i, state_j, :) = gradient
+      gradient = backend%get_gradient(as_c_int(state_i))
+      trajectory%ElecStruc%DerivMat(state_i, state_i, :) = gradient
 
-      trajectory%ESFlags%ZDerivCurrent(state_i, state_j) = .true.
+      trajectory%ESFlags%ZDerivCurrent(state_i, state_i) = .true.
 
    end subroutine extract_gradient_from_backend
 
