@@ -4,7 +4,7 @@ module InterfaceLibNDIModule
    use CheckOverlapModule, only: FMS_CheckOverlap
 #ifdef OPENFMS_ENABLE_LIBNDI
    use iso_c_binding, only: c_double, c_int, c_int64_t
-   use ndi_fortran_api, only: ndi_backend
+   use ndi_fortran_api, only: ndi_session
 #endif
    implicit none
    private
@@ -30,7 +30,7 @@ contains
       ! Only compile communication with LibNDI
       ! when it is enabled in OpenFMS
 #ifdef OPENFMS_ENABLE_LIBNDI
-      type(ndi_backend) :: backend
+      type(ndi_session) :: session
       real(kind=c_double), dimension(:), allocatable :: molecular_geometry(:)
 
       ! Error out if OpenFMS is calling this function with unexpected arguments
@@ -43,10 +43,10 @@ contains
       if (calculate_coupling .and. state_i == state_j) &
          call FMS_DieError('OpenFMS requested coupling but state_i = state_j.')
 
-      ! Create eT backend and pass electronic structure request information
+      ! Create LibNDI session and pass electronic structure request information
       molecular_geometry = trajectory%get_pos()
 
-      backend = create_libndi_backend(trajectory, &
+      session = create_libndi_session(trajectory, &
                                       molecular_geometry, &
                                       state_i, &
                                       state_j, &
@@ -54,18 +54,18 @@ contains
                                       calculate_gradient)
 
       ! Run electronic structure calculation
-      call backend%run()
+      call session%run()
 
-      ! After run, the data can now be extracted from the backend
+      ! After run, the data can now be extracted from the session
       ! and stored in the trajectory
-      call extract_electronic_structure_data_from_backend(backend, &
+      call extract_electronic_structure_data_from_session(session, &
                                                           trajectory, &
                                                           state_i, &
                                                           state_j, &
                                                           calculate_coupling, &
                                                           calculate_gradient)
 
-      call backend%destroy()
+      call session%destroy()
 
 #else
       call FMS_DieError('OpenFMS was built without the LibNDI backend.')
@@ -86,12 +86,12 @@ contains
    end function as_c_int
 
 
-   function create_libndi_backend(trajectory, &
+   function create_libndi_session(trajectory, &
                                   molecular_geometry, &
                                   state_i, &
                                   state_j, &
                                   calculate_coupling, &
-                                  calculate_gradient) result(backend)
+                                  calculate_gradient) result(session)
 
       type(T_Trajectory), intent(in) :: trajectory
       real(kind=c_double), dimension(:), intent(in) :: molecular_geometry
@@ -99,13 +99,13 @@ contains
       logical, intent(in) :: calculate_coupling
       logical, intent(in) :: calculate_gradient
 
-      type(ndi_backend) :: backend
+      type(ndi_session) :: session
 
       character(len=2), parameter :: backend_name = "et"
 
       if (calculate_gradient) then
 
-         backend = ndi_backend(backend_name, &
+         session = ndi_session(backend_name, &
                                n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
                                n_states=int(trajectory%NumStates, kind=c_int64_t), &
                                geometry=molecular_geometry, &
@@ -118,7 +118,7 @@ contains
 
       else if (calculate_coupling) then
 
-         backend = ndi_backend(backend_name, &
+         session = ndi_session(backend_name, &
                                n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
                                n_states=int(trajectory%NumStates, kind=c_int64_t), &
                                geometry=molecular_geometry, &
@@ -131,7 +131,7 @@ contains
 
       else
 
-         backend = ndi_backend(backend_name, &
+         session = ndi_session(backend_name, &
                                n_atoms=int(trajectory%NumParticles, kind=c_int64_t), &
                                n_states=int(trajectory%NumStates, kind=c_int64_t), &
                                geometry=molecular_geometry, &
@@ -143,17 +143,17 @@ contains
 
       end if
 
-   end function create_libndi_backend
+   end function create_libndi_session
 
 
-   subroutine extract_electronic_structure_data_from_backend(backend, &
+   subroutine extract_electronic_structure_data_from_session(session, &
                                                              trajectory, &
                                                              state_i, &
                                                              state_j, &
                                                              calculate_coupling, &
                                                              calculate_gradient)
 
-      type(ndi_backend), intent(inout) :: backend
+      type(ndi_session), intent(inout) :: session
 
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
@@ -164,53 +164,48 @@ contains
 
       ! Retrieve state overlap matrix
       ! S_ij = < prev_i(x0) | current_j(x) >
-      SMat = backend%get_state_overlap_matrix()
+      SMat = session%get_state_overlap_matrix()
 
       ! CheckOverlap may make FMS_StepRejected() => true e.g. in case of intersection jumps
       call FMS_CheckOverlap(trajectory, SMat, trajectory%NumStates)
 
-      if (FMS_StepRejected() .or. backend%step_rejected()) then
+      if (FMS_StepRejected() .or. session%step_rejected()) then
 
          write(fmiOut, *)"Step rejected!"
          flush(fmiOut)
 
       else
 
-         call extract_energies_from_backend(backend, trajectory, state_i, state_j)
+         call extract_energies_from_session(session, trajectory, state_i, state_j)
 
          if (calculate_gradient) then
-            call extract_gradient_from_backend(backend, trajectory, state_i)
+            call extract_gradient_from_session(session, trajectory, state_i)
          end if
 
          if (calculate_coupling) then
-            call extract_derivative_coupling_from_backend(backend, trajectory, state_i, state_j)
+            call extract_derivative_coupling_from_session(session, trajectory, state_i, state_j)
          end if
 
-         ! Tell the backend that we are accepting the step
-         ! This lets the backend store variables for later steps with same ID,
-         ! i.e. for the same trajectory
-         call backend%commit_accepted_step()
-
          ! Keep orbitals and state vectors to diabatize against next time around
-         trajectory%ElecStruc%OldOrbitals = backend%get_orbitals()
-         trajectory%ElecStruc%OldCIVecs = transpose(backend%get_state_vectors())
+         trajectory%ElecStruc%OldOrbitals = session%get_orbitals()
+         trajectory%ElecStruc%OldCIVecs = transpose(session%get_state_vectors())
 
          trajectory%ESFlags%zESExists = .true.
 
       end if
 
-   end subroutine extract_electronic_structure_data_from_backend
+   end subroutine extract_electronic_structure_data_from_session
 
 
-   subroutine extract_energies_from_backend(backend, trajectory, state_i, state_j)
+   subroutine extract_energies_from_session(session, trajectory, state_i, state_j)
 
-      type(ndi_backend), intent(inout) :: backend
+      type(ndi_session), intent(inout) :: session
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
 
       real(kind=DefReal), allocatable :: energies(:)
 
-      energies = backend%get_energies()
+      energies = session%get_energies()
 
       ! gldEShift is OpenFMS's constant energy shift
       ! (typically set to ≈ground state energy)
@@ -221,41 +216,41 @@ contains
 
       trajectory%ESFlags%ZPotEnCurrent = .true.
 
-   end subroutine extract_energies_from_backend
+   end subroutine extract_energies_from_session
 
 
-   subroutine extract_derivative_coupling_from_backend(backend, trajectory, state_i, state_j)
+   subroutine extract_derivative_coupling_from_session(session, trajectory, state_i, state_j)
 
-      type(ndi_backend), intent(inout) :: backend
+      type(ndi_session), intent(inout) :: session
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i, state_j
 
       real(kind=DefReal), allocatable :: nac(:)
 
-      nac = backend%get_coupling(as_c_int(state_i), as_c_int(state_j))
+      nac = session%get_coupling(as_c_int(state_i), as_c_int(state_j))
       trajectory%ElecStruc%DerivMat(state_i, state_j, :) = nac
       trajectory%ElecStruc%DerivMat(state_j, state_i, :) = - nac
 
       trajectory%ESFlags%ZDerivCurrent(state_i, state_j) = .true.
       trajectory%ESFlags%ZDerivCurrent(state_j, state_i) = .true.
 
-   end subroutine extract_derivative_coupling_from_backend
+   end subroutine extract_derivative_coupling_from_session
 
 
-   subroutine extract_gradient_from_backend(backend, trajectory, state_i)
+   subroutine extract_gradient_from_session(session, trajectory, state_i)
 
-      type(ndi_backend), intent(inout) :: backend
+      type(ndi_session), intent(inout) :: session
       type(T_Trajectory), intent(inout) :: trajectory
       integer(kind=DefInt), intent(in) :: state_i
 
       real(kind=DefReal), allocatable :: gradient(:)
 
-      gradient = backend%get_gradient(as_c_int(state_i))
+      gradient = session%get_gradient(as_c_int(state_i))
       trajectory%ElecStruc%DerivMat(state_i, state_i, :) = gradient
 
       trajectory%ESFlags%ZDerivCurrent(state_i, state_i) = .true.
 
-   end subroutine extract_gradient_from_backend
+   end subroutine extract_gradient_from_session
 
 #endif
 
