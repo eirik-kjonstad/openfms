@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [[ "$1" = "clean" ]]; then
-  rm -f BackendDecisionSummary.dat *et_scc_cc*decision.dat FMS.out err.out et_scc_cc_provider.out
+  rm -f BackendDecisionSummary.dat *et_scc_cc*decision.dat FMS.out err.out libndi.et_scc_cc.out
   exit 0
 fi
 
@@ -56,4 +56,4 @@ path == "SCC" {
   if (prev_scc != "T" && restart == "F") scc_prev_f_rf++
 }
 END { emit_summary() }
-' et_scc_cc_provider_decision.dat > BackendDecisionSummary.dat
+' et_scc_cc_backend_decision.dat > BackendDecisionSummary.dat
