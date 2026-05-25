@@ -708,7 +708,8 @@ contains
          write (nf, 3, iostat=ierr) ES%OldOrbitals
          call require_io_ok(ierr, 'Error writing orbital matrix to restart file')
       else
-         write (nf, *) '# Orbitals'
+         write (nf, *) '# Orbitals', 0, 0
+         write (nf, *)
       end if
 
       rows = 0
@@ -720,7 +721,8 @@ contains
          write (nf, 3, iostat=ierr) ES%OldCIVecs
          call require_io_ok(ierr, 'Error writing CI vector matrix to restart file')
       else
-         write (nf, *) '# CI vectors'
+         write (nf, *) '# CI vectors', 0, 0
+         write (nf, *)
       end if
 
       write (nf, *) '# Overlap matrix'
@@ -754,7 +756,7 @@ contains
 
 ! WTF: We shouldn't just blidly ignore all errors!
       integer(kind=DefInt) :: ierr ! catch errors that may be thrown
-      integer(kind=DefInt) :: rows, cols, n_values
+      integer(kind=DefInt) :: rows, cols
       real(kind=DefReal), allocatable :: values(:)
       character(len=500) :: header
 
@@ -764,31 +766,16 @@ contains
       if (ierr /= 0) call FMS_DieError('Error reading electronic-structure restart header')
 
       call parse_matrix_header(header, '# Orbitals', rows, cols)
-      call read_real_block_until_header(nf, values, header)
-      n_values = size(values)
-      if (rows < 0 .or. cols < 0) then
-         rows = int(sqrt(real(n_values, kind=DefReal)), kind=DefInt)
-         cols = rows
-         if (rows * cols /= n_values) then
-            call FMS_DieError('Could not infer square orbital matrix size from restart file')
-         end if
-      end if
-      call set_matrix_from_block(ES%OldOrbitals, values, rows, cols, 'orbital matrix')
-      esNBasis = rows
+      call resolve_orbital_restart_dimensions(rows, cols)
+      call read_matrix_from_unit(ES%OldOrbitals, nf, rows, cols, 'orbital matrix')
+      call read_next_restart_header(nf, header, 'Error reading CI vector restart header')
+      if (rows > 0) esNBasis = rows
 
       call parse_matrix_header(header, '# CI vectors', rows, cols)
-      call read_real_block_until_header(nf, values, header)
-      n_values = size(values)
-      if (rows < 0 .or. cols < 0) then
-         rows = size(ES%PotEn)
-         if (rows <= 0) call FMS_DieError('Could not infer CI vector dimensions from restart file')
-         if (mod(n_values, rows) /= 0) then
-            call FMS_DieError('CI vector block size is not divisible by number of states')
-         end if
-         cols = n_values / rows
-      end if
-      call set_matrix_from_block(ES%OldCIVecs, values, rows, cols, 'CI vector matrix')
-      esLCIVec = cols
+      call resolve_ci_restart_dimensions(rows, cols, size(ES%PotEn))
+      call read_matrix_from_unit(ES%OldCIVecs, nf, rows, cols, 'CI vector matrix')
+      call read_next_restart_header(nf, header, 'Error reading overlap matrix restart header')
+      if (cols > 0) esLCIVec = cols
 
       call require_header(header, '# Overlap matrix')
       read (nf, 3, iostat=ierr) ES%OverlapMatrix
@@ -820,6 +807,81 @@ contains
          if (ierr == 0 .and. len_trim(header) > 0) backspace (nf)
       end if
    end subroutine ReadElecStruc
+
+   subroutine read_next_restart_header(nf, header, error_message)
+      integer(kind=DefInt), intent(in) :: nf
+      character(len=500), intent(out) :: header
+      character(len=*), intent(in) :: error_message
+
+      integer(kind=DefInt) :: ierr
+
+      do
+         read (nf, '(A)', iostat=ierr) header
+         if (ierr /= 0) call FMS_DieError(error_message)
+         if (len_trim(header) > 0) exit
+      end do
+   end subroutine read_next_restart_header
+
+   subroutine resolve_orbital_restart_dimensions(rows, cols)
+      use ElecStrucModule, only: esNBasis
+      integer(kind=DefInt), intent(inout) :: rows, cols
+
+      if (rows >= 0 .and. cols >= 0) then
+         if (rows == 0 .and. cols == 0) return
+         if (esNBasis > 0 .and. (rows /= esNBasis .or. cols /= esNBasis)) then
+            call FMS_DieError('Orbital matrix dimensions in restart file do not match initialized backend')
+         end if
+      else
+         if (esNBasis <= 0) then
+            call FMS_DieError('Restart orbital header must include dimensions when esNBasis is unknown')
+         end if
+         rows = esNBasis
+         cols = esNBasis
+      end if
+   end subroutine resolve_orbital_restart_dimensions
+
+   subroutine resolve_ci_restart_dimensions(rows, cols, num_states)
+      use ElecStrucModule, only: esLCIVec
+      integer(kind=DefInt), intent(inout) :: rows, cols
+      integer(kind=DefInt), intent(in) :: num_states
+
+      if (rows >= 0 .and. cols >= 0) then
+         if (rows == 0 .and. cols == 0) return
+         if (rows /= num_states) then
+            call FMS_DieError('CI vector row count in restart file does not match number of states')
+         end if
+         if (esLCIVec > 0 .and. cols /= esLCIVec) then
+            call FMS_DieError('CI vector length in restart file does not match initialized backend')
+         end if
+      else
+         if (esLCIVec <= 0) then
+            call FMS_DieError('Restart CI vector header must include dimensions when esLCIVec is unknown')
+         end if
+         rows = num_states
+         cols = esLCIVec
+      end if
+   end subroutine resolve_ci_restart_dimensions
+
+   subroutine read_matrix_from_unit(matrix, nf, rows, cols, name)
+      real(kind=DefReal), allocatable, intent(inout) :: matrix(:, :)
+      integer(kind=DefInt), intent(in) :: nf, rows, cols
+      character(len=*), intent(in) :: name
+
+      integer(kind=DefInt) :: ierr
+
+3     format(10(1x, es15.8))
+
+      if (rows < 0 .or. cols < 0) then
+         call FMS_DieError('Invalid dimensions for '//trim(name)//' in restart file')
+      end if
+
+      if (allocated(matrix)) deallocate (matrix)
+      if (rows > 0 .and. cols > 0) then
+         allocate (matrix(rows, cols))
+         read (nf, 3, iostat=ierr) matrix
+         if (ierr /= 0) call FMS_DieError('Error reading '//trim(name)//' from restart file')
+      end if
+   end subroutine read_matrix_from_unit
 
    subroutine parse_matrix_header(header, label, rows, cols)
       character(len=*), intent(in) :: header, label
@@ -916,27 +978,6 @@ contains
          call move_alloc(tmp, values)
       end do
    end subroutine append_real_values_from_line
-
-   subroutine set_matrix_from_block(matrix, values, rows, cols, name)
-      real(kind=DefReal), allocatable, intent(inout) :: matrix(:, :)
-      real(kind=DefReal), intent(in) :: values(:)
-      integer(kind=DefInt), intent(in) :: rows, cols
-      character(len=*), intent(in) :: name
-
-      if (rows < 0 .or. cols < 0) then
-         call FMS_DieError('Invalid dimensions for '//trim(name)//' in restart file')
-      end if
-
-      if (size(values) /= rows * cols) then
-         call FMS_DieError('Wrong number of values for '//trim(name)//' in restart file')
-      end if
-
-      if (allocated(matrix)) deallocate (matrix)
-      if (rows > 0 .and. cols > 0) then
-         allocate (matrix(rows, cols))
-         matrix = reshape(values, shape(matrix))
-      end if
-   end subroutine set_matrix_from_block
 
 ! * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 !           PARTICLE
