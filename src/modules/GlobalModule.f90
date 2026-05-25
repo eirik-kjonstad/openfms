@@ -10,7 +10,6 @@
 module GlobalModule
    implicit none
    public
-   save
 
 !---------------------------------------------------------------------------
 !                       COMPILE-TIME CONSTANTS
@@ -398,7 +397,7 @@ contains
 !!    \param SetVal   Logical to flag step as rejected or not
 !<
    subroutine FMS_RejectStep(SetVal)
-      logical, intent(IN) :: SetVal
+      logical, intent(in) :: SetVal
 
       if (.not. SetVal) then
          glzRejectStep = SetVal
@@ -457,7 +456,7 @@ contains
       filePath = trim(FMSWorkingDir)//trim(fileName)
       inquire (file=filePath, exist=fileExists)
       if (fileExists) then
-         open (newunit=iunit, file=filePath, position="append")
+         open (newunit=iunit, file=filePath, position='append')
       else
          open (newunit=iunit, file=filePath)
       end if

@@ -31,20 +31,20 @@ contains
 ! . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 ! Setup the file names
       if (time > 0) then
-         short_name = "Checkpoint.txt"
-         write (fmiOut, '(a,f10.2)') "Searching for time=", time, " in Checkpoint.txt"
+         short_name = 'Checkpoint.txt'
+         write (fmiOut, '(a,f10.2)') 'Searching for time=', time, ' in Checkpoint.txt'
       else
-         short_name = "Last_Bundle.txt"
-         write (fmiOut, *) "Taking restart from Last_Bundle.txt"
+         short_name = 'Last_Bundle.txt'
+         write (fmiOut, *) 'Taking restart from Last_Bundle.txt'
       end if
       long_name = trim(FMSWorkingDir)//trim(short_name)
-!temp_name = trim(FMSWorkingDir)//".tmp."//trim(short_name)
+!temp_name = trim(FMSWorkingDir)//'.tmp.'//trim(short_name)
 
 ! . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 ! Check that the file exists
       inquire (file=long_name, exist=file_exists)
       if (.not. file_exists) then
-         call FMS_DieError("Restart file '"//trim(long_name)//"' not found")
+         call FMS_DieError('Restart file '''//trim(long_name)//''' not found')
       end if
 
 ! . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -56,7 +56,7 @@ contains
             call ReadBundle(B, nfile)
 
             if (B%numtraj == 0) then
-               call FMS_DieError("GetRestart: end of Checkpoint.txt reached, requested time not found")
+               call FMS_DieError('GetRestart: end of Checkpoint.txt reached, requested time not found')
             end if
 
             if (abs(B%CurrentTime - time) < 0.25) exit
@@ -71,12 +71,12 @@ contains
          close (unit=nfile)
       else
          open (newunit=nfile, file=long_name, action='read', status='old')
-         write (fmiOut, '(a)') "Reading from: "//trim(long_name)
+         write (fmiOut, '(a)') 'Reading from: '//trim(long_name)
          call B%destroy()
          call ReadBundle(B, nfile)
 
          if (B%NumTraj == 0) then
-            call FMS_DieError("could not read Last_Bundle.txt")
+            call FMS_DieError('could not read Last_Bundle.txt')
          end if
 
          close (unit=nfile)
@@ -222,7 +222,7 @@ contains
          end if
 
       case default
-         call FMS_DieError("Whoops, we should not be here!")
+         call FMS_DieError('Whoops, we should not be here!')
 
       end select
 
@@ -233,7 +233,7 @@ contains
 
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 ! Made some changes here to make sure that a usable copy of the
-! "Last_Bundle.txt" file exists at all times. This was becoming a problem for
+! 'Last_Bundle.txt' file exists at all times. This was becoming a problem for
 ! large calculations where writing this file takes non-negligible amounts
 ! of time. -- EGH
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -244,9 +244,9 @@ contains
       character(len=200) :: temp_file, last_file, check_file
       integer(Defint) :: nfile
 
-      temp_file = trim(FMSWorkingDir)//"tmp.Last_Bundle.txt"
-      last_file = trim(FMSWorkingDir)//"Last_Bundle.txt"
-      check_file = trim(FMSWorkingDir)//"Checkpoint.txt"
+      temp_file = trim(FMSWorkingDir)//'tmp.Last_Bundle.txt'
+      last_file = trim(FMSWorkingDir)//'Last_Bundle.txt'
+      check_file = trim(FMSWorkingDir)//'Checkpoint.txt'
 
 ! . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 ! Write the temp file
@@ -258,7 +258,7 @@ contains
       call FMS_DeleteFile('Last_Bundle.txt')
 
 ! Copy temp bundle to new bundle
-      call system("cp "//trim(temp_file)//" "//trim(last_file))
+      call system('cp '//trim(temp_file)//' '//trim(last_file))
 
 ! Kill temp bundle
       call FMS_DeleteFile('tmp.Last_Bundle.txt')
@@ -301,22 +301,22 @@ contains
       npart = B%NumParticles
       nCBFs = B%NCBFs
 
-      write (nf, *) "############### START BUNDLE #################"
-      write (nf, 2) B%CurrentTime, " / Current time"
-      write (nf, 1) ntraj, " / Number of Live Trajectories"
-      write (nf, 1) ndead, " / Number of Dead Trajectories"
-      write (nf, 1) B%NumStates, " / Number of States"
-      write (nf, 1) NSing, " / Number of Singlet States"
-      write (nf, 1) npart, " / Number of Particles"
-      write (nf, 1) NCBFs, " / Number of Contracted Basis Functions"
+      write (nf, *) '############### START BUNDLE #################'
+      write (nf, 2) B%CurrentTime, ' / Current time'
+      write (nf, 1) ntraj, ' / Number of Live Trajectories'
+      write (nf, 1) ndead, ' / Number of Dead Trajectories'
+      write (nf, 1) B%NumStates, ' / Number of States'
+      write (nf, 1) NSing, ' / Number of Singlet States'
+      write (nf, 1) npart, ' / Number of Particles'
+      write (nf, 1) NCBFs, ' / Number of Contracted Basis Functions'
 
-      write (nf, *) "############ Common Particle info ###########"
+      write (nf, *) '############ Common Particle info ###########'
       do n = 1, npart
          call WriteParticle(B%Trajectory(1)%Particle(n), nf)
       end do
 
       do n = 1, ntraj
-         write (nf, '(a,i4,a)') "############### Live trajectory ", n, " ############"
+         write (nf, '(a,i4,a)') '############### Live trajectory ', n, ' ############'
          call WriteTraj(B%Trajectory(n), nf)
       end do
 
@@ -324,13 +324,13 @@ contains
       if (glzCentroids) then
 ! do n = 1, ntraj*(ntraj-1)/2
          do n = 1, nCBFs * (nCBFs - 1) / 2
-            write (nf, '(a,i4,a)') "###############   Centroid      ", n, " ############"
+            write (nf, '(a,i4,a)') '###############   Centroid      ', n, ' ############'
             call WriteTraj(B%Centroids(n), nf)
          end do
       end if
 
       do n = 1, ndead
-         write (nf, '(a,i4,a)') "############### Dead trajectory ", n, " ############"
+         write (nf, '(a,i4,a)') '############### Dead trajectory ', n, ' ############'
          call WriteTraj(B%DeadTraj(n), nf)
       end do
 
@@ -418,7 +418,7 @@ contains
       return
 
 20    continue
-      write (fmiout, *) "error reading Bundle"
+      write (fmiout, *) 'error reading Bundle'
       call B%destroy()
    end subroutine ReadBundle
 
@@ -483,50 +483,50 @@ contains
          write (nf, 2) T1%SWISS%BirthDate, ' / Birth date '
          write (nf, 3) T1%SWISS%ParentOverlap, ' / Overlap with Parent'
       end if
-      write (nf, *) "# Last spawn"
+      write (nf, *) '# Last spawn'
       write (nf, 13) T1%LastSpawn
-      write (nf, *) "# Spawn time"
+      write (nf, *) '# Spawn time'
       write (nf, 13) T1%SpawnTime
 
-      write (nf, *) "# Positions"
+      write (nf, *) '# Positions'
       do n = 1, npart
          write (nf, 11) T1%Particle(n)%get_pos()
       end do
-      write (nf, *) "# Momenta"
+      write (nf, *) '# Momenta'
       do n = 1, npart
          write (nf, 11) T1%Particle(n)%get_mom()
       end do
 
-      write (nf, *) "# Energies"
+      write (nf, *) '# Energies'
       write (nf, 11) T1%ElecStruc%PotEn
 
-      write (nf, *) "# Dipoles Current"
+      write (nf, *) '# Dipoles Current'
       write (nf, 14) T1%ESFlags%ZDipolesCurrent
       if (T1%ESFlags%ZDipolesCurrent) then
          do i = 1, nstate
-            write (nf, *) "# Dipole", i
+            write (nf, *) '# Dipole', i
             write (nf, 11) T1%ElecStruc%Dipole(i, :)
          end do
       end if
 
-      write (nf, *) "# Transition Dipoles Current"
+      write (nf, *) '# Transition Dipoles Current'
       write (nf, 14) T1%ESFlags%ZTransDipsCurrent
       if (T1%ESFlags%ZTransDipsCurrent) then
          do i = 2, nstate
-            write (nf, *) "# Transition Dipole ", i
+            write (nf, *) '# Transition Dipole ', i
             write (nf, 11) T1%ElecStruc%TransDipole(i, :)
          end do
       end if
 
-      write (nf, *) "# Force "
+      write (nf, *) '# Force '
       write (nf, 11) ForceVector
 
-      write (nf, *) "# Coupling status array"
+      write (nf, *) '# Coupling status array'
       write (nf, 14) ZCouplingCurrent
 
       do i = 1, nstate
          if (i == ns) cycle
-         write (nf, *) "# Coupling history ", ns, i
+         write (nf, *) '# Coupling history ', ns, i
          write (nf, 11) T1%CoupHist(:, i)
       end do
 
@@ -535,13 +535,13 @@ contains
          if (i == ns) cycle
          ns2 = ns2 + 1
          if (ZCouplingCurrent(i)) then
-            write (nf, *) "# coupling ", ns, i
+            write (nf, *) '# coupling ', ns, i
             write (nf, 11) Coupling(ns2, :)
          end if
       end do
 
-      write (nf, 3) T1%Phase, " / Phase"
-      write (nf, *) T1%Amplitude, " / Amplitude"
+      write (nf, 3) T1%Phase, ' / Phase'
+      write (nf, *) T1%Amplitude, ' / Amplitude'
 
       call WriteElecStruc(T1%ElecStruc, nf)
 
@@ -588,7 +588,7 @@ contains
       end if
       read (nf, '(A)') line
       if (index(line, '# Last spawn') == 0) then
-         call FMS_DieError('Unsupported restart trajectory format: expected "# Last spawn"')
+         call FMS_DieError('Unsupported restart trajectory format: expected ''# Last spawn''')
       end if
       read (nf, *) T1%LastSpawn
       read (nf, *) ! Last time
@@ -688,19 +688,14 @@ contains
 ! * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 ! This should be moved to a the electronic structure module
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   subroutine WriteElecStruc(ES, nfile_in)
+   subroutine WriteElecStruc(ES, nf)
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
       type(T_ElecStruc), intent(in) :: ES
-      integer(kind=DefInt), optional :: nfile_in
+      integer(kind=DefInt), intent(in) :: nf
 
-      integer(kind=DefInt) :: nf ! unit number to write to
 ! WTF: We shouldn't just blidly ignore all errors!
       integer(kind=DefInt) :: ierr ! catch errors that may be thrown
       integer(kind=DefInt) :: rows, cols
-
-! set which file we are writing to
-      nf = 6
-      if (present(nfile_in)) nf = nfile_in
 
 3     format(10(1x, es15.8))
 
@@ -709,10 +704,11 @@ contains
       if (allocated(ES%OldOrbitals)) then
          rows = size(ES%OldOrbitals, dim=1)
          cols = size(ES%OldOrbitals, dim=2)
-         write (nf, *) "# Orbitals", rows, cols
+         write (nf, *) '# Orbitals', rows, cols
          write (nf, 3, iostat=ierr) ES%OldOrbitals
+         call require_io_ok(ierr, 'Error writing orbital matrix to restart file')
       else
-         write (nf, *) "# Orbitals"
+         write (nf, *) '# Orbitals'
       end if
 
       rows = 0
@@ -720,84 +716,87 @@ contains
       if (allocated(ES%OldCIVecs)) then
          rows = size(ES%OldCIVecs, dim=1)
          cols = size(ES%OldCIVecs, dim=2)
-         write (nf, *) "# CI vectors", rows, cols
+         write (nf, *) '# CI vectors', rows, cols
          write (nf, 3, iostat=ierr) ES%OldCIVecs
+         call require_io_ok(ierr, 'Error writing CI vector matrix to restart file')
       else
-         write (nf, *) "# CI vectors"
+         write (nf, *) '# CI vectors'
       end if
 
-      write (nf, *) "# Overlap matrix"
+      write (nf, *) '# Overlap matrix'
       write (nf, 3, iostat=ierr) ES%OverlapMatrix
+      call require_io_ok(ierr, 'Error writing overlap matrix to restart file')
 
-      write (nf, *) "# TC Blob"
-      if (allocated(ES%OldBlob)) write (nf, 3, iostat=ierr) ES%OldBlob
+      write (nf, *) '# TC Blob'
+      if (allocated(ES%OldBlob)) then
+         write (nf, 3, iostat=ierr) ES%OldBlob
+         call require_io_ok(ierr, 'Error writing TC blob to restart file')
+      end if
 
-      write (nf, *) "# MSPT2 Coeffs"
+      write (nf, *) '# MSPT2 Coeffs'
       write (nf, 3, iostat=ierr) ES%OldMSPT2C
+      call require_io_ok(ierr, 'Error writing MSPT2 coefficients to restart file')
 
-      write (nf, *) "# Electronic Phases"
-      if (allocated(ES%ElecPhase)) write (nf, *, iostat=ierr) ES%ElecPhase
+      write (nf, *) '# Electronic Phases'
+      if (allocated(ES%ElecPhase)) then
+         write (nf, *, iostat=ierr) ES%ElecPhase
+         call require_io_ok(ierr, 'Error writing electronic phases to restart file')
+      end if
 
-      return
    end subroutine WriteElecStruc
 
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   subroutine ReadElecStruc(ES, nfile_in)
+   subroutine ReadElecStruc(ES, nf)
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
       use ElecStrucModule, only: esNBasis, esLCIVec
       type(T_ElecStruc), intent(inout) :: ES
-      integer(kind=DefInt), optional :: nfile_in
+      integer(kind=DefInt), intent(in) :: nf
 
-      integer(kind=DefInt) :: nf ! unit number to write to
 ! WTF: We shouldn't just blidly ignore all errors!
       integer(kind=DefInt) :: ierr ! catch errors that may be thrown
       integer(kind=DefInt) :: rows, cols, n_values
       real(kind=DefReal), allocatable :: values(:)
       character(len=500) :: header
 
-! set which file we are writing to
-      nf = 5
-      if (present(nfile_in)) nf = nfile_in
-
 3     format(10(1x, es15.8))
 
       read (nf, '(A)', iostat=ierr) header
-      if (ierr /= 0) call FMS_DieError("Error reading electronic-structure restart header")
+      if (ierr /= 0) call FMS_DieError('Error reading electronic-structure restart header')
 
-      call parse_matrix_header(header, "# Orbitals", rows, cols)
+      call parse_matrix_header(header, '# Orbitals', rows, cols)
       call read_real_block_until_header(nf, values, header)
       n_values = size(values)
       if (rows < 0 .or. cols < 0) then
          rows = int(sqrt(real(n_values, kind=DefReal)), kind=DefInt)
          cols = rows
          if (rows * cols /= n_values) then
-            call FMS_DieError("Could not infer square orbital matrix size from restart file")
+            call FMS_DieError('Could not infer square orbital matrix size from restart file')
          end if
       end if
-      call set_matrix_from_block(ES%OldOrbitals, values, rows, cols, "orbital matrix")
+      call set_matrix_from_block(ES%OldOrbitals, values, rows, cols, 'orbital matrix')
       esNBasis = rows
 
-      call parse_matrix_header(header, "# CI vectors", rows, cols)
+      call parse_matrix_header(header, '# CI vectors', rows, cols)
       call read_real_block_until_header(nf, values, header)
       n_values = size(values)
       if (rows < 0 .or. cols < 0) then
          rows = size(ES%PotEn)
-         if (rows <= 0) call FMS_DieError("Could not infer CI vector dimensions from restart file")
+         if (rows <= 0) call FMS_DieError('Could not infer CI vector dimensions from restart file')
          if (mod(n_values, rows) /= 0) then
-            call FMS_DieError("CI vector block size is not divisible by number of states")
+            call FMS_DieError('CI vector block size is not divisible by number of states')
          end if
          cols = n_values / rows
       end if
-      call set_matrix_from_block(ES%OldCIVecs, values, rows, cols, "CI vector matrix")
+      call set_matrix_from_block(ES%OldCIVecs, values, rows, cols, 'CI vector matrix')
       esLCIVec = cols
 
-      call require_header(header, "# Overlap matrix")
+      call require_header(header, '# Overlap matrix')
       read (nf, 3, iostat=ierr) ES%OverlapMatrix
-      if (ierr /= 0) call FMS_DieError("Error reading overlap matrix from restart file")
+      if (ierr /= 0) call FMS_DieError('Error reading overlap matrix from restart file')
 
       read (nf, '(A)', iostat=ierr) header
-      if (ierr /= 0) call FMS_DieError("Error reading TC blob restart header")
-      call require_header(header, "# TC Blob")
+      if (ierr /= 0) call FMS_DieError('Error reading TC blob restart header')
+      call require_header(header, '# TC Blob')
       call read_real_block_until_header(nf, values, header)
       if (allocated(ES%OldBlob)) deallocate (ES%OldBlob)
       if (size(values) > 0) then
@@ -805,22 +804,21 @@ contains
          ES%OldBlob = values
       end if
 
-      call require_header(header, "# MSPT2 Coeffs")
+      call require_header(header, '# MSPT2 Coeffs')
       read (nf, 3, iostat=ierr) ES%OldMSPT2C
-      if (ierr /= 0) call FMS_DieError("Error reading MSPT2 coefficients from restart file")
+      if (ierr /= 0) call FMS_DieError('Error reading MSPT2 coefficients from restart file')
 
       read (nf, '(A)', iostat=ierr) header
-      if (ierr /= 0) call FMS_DieError("Error reading electronic phase restart header")
-      call require_header(header, "# Electronic Phases")
+      if (ierr /= 0) call FMS_DieError('Error reading electronic phase restart header')
+      call require_header(header, '# Electronic Phases')
 !DEBUG - changed v from read(nf,3,iostat=ierr)
       if (allocated(ES%ElecPhase)) then
          read (nf, *, iostat=ierr) ES%ElecPhase
-         if (ierr /= 0) call FMS_DieError("Error reading electronic phases from restart file")
+         if (ierr /= 0) call FMS_DieError('Error reading electronic phases from restart file')
       else
          read (nf, '(A)', iostat=ierr) header
          if (ierr == 0 .and. len_trim(header) > 0) backspace (nf)
       end if
-      return
    end subroutine ReadElecStruc
 
    subroutine parse_matrix_header(header, label, rows, cols)
@@ -849,14 +847,21 @@ contains
       character(len=*), intent(in) :: header, label
 
       if (index(adjustl(header), trim(label)) /= 1) then
-         call FMS_DieError("Unsupported restart trajectory format: expected '"//trim(label)//"'")
+         call FMS_DieError('Unsupported restart trajectory format: expected '''//trim(label)//'''')
       end if
    end subroutine require_header
+
+   subroutine require_io_ok(ierr, message)
+      integer(kind=DefInt), intent(in) :: ierr
+      character(len=*), intent(in) :: message
+
+      if (ierr /= 0) call FMS_DieError(message)
+   end subroutine require_io_ok
 
    subroutine read_real_block_until_header(nf, values, next_header)
       integer(kind=DefInt), intent(in) :: nf
       real(kind=DefReal), allocatable, intent(out) :: values(:)
-      character(len=*), intent(out) :: next_header
+      character(len=500), intent(out) :: next_header
 
       integer(kind=DefInt) :: ios
       character(len=1000) :: line
@@ -869,7 +874,7 @@ contains
          if (ios /= 0) exit
          if (len_trim(line) == 0) cycle
 
-         if (index(adjustl(line), "#") == 1) then
+         if (index(adjustl(line), '#') == 1) then
             next_header = line
             exit
          end if
@@ -919,11 +924,11 @@ contains
       character(len=*), intent(in) :: name
 
       if (rows < 0 .or. cols < 0) then
-         call FMS_DieError("Invalid dimensions for "//trim(name)//" in restart file")
+         call FMS_DieError('Invalid dimensions for '//trim(name)//' in restart file')
       end if
 
       if (size(values) /= rows * cols) then
-         call FMS_DieError("Wrong number of values for "//trim(name)//" in restart file")
+         call FMS_DieError('Wrong number of values for '//trim(name)//' in restart file')
       end if
 
       if (allocated(matrix)) deallocate (matrix)
@@ -953,12 +958,12 @@ contains
 1     format(i6, 34x, a) ! integer   format with label
 3     format(e17.10, 24x, a) ! real      format with label
 
-      write (nf, 1) P%ParticleID, " / Particle ID"
-      write (nf, *) P%Elmnt, " / Element"
-      write (nf, 3) P%Width, " / Width"
-      write (nf, 3) P%Mass, " / Mass"
-      write (nf, 3) P%Charge, " / Charge"
-      write (nf, 3) P%AtomicNum, " / Atomic number"
+      write (nf, 1) P%ParticleID, ' / Particle ID'
+      write (nf, *) P%Elmnt, ' / Element'
+      write (nf, 3) P%Width, ' / Width'
+      write (nf, 3) P%Mass, ' / Mass'
+      write (nf, 3) P%Charge, ' / Charge'
+      write (nf, 3) P%AtomicNum, ' / Atomic number'
 
    end subroutine WriteParticle
 

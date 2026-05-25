@@ -1,9 +1,9 @@
 module InterfaceLibNDIModule
    use GlobalModule, only: DefReal, DefInt, fmiOut, gldEShift, FMS_DieError, FMS_StepRejected
-   use TrajectoryModule, only: T_Trajectory
+   use TrajectoryModule
    use CheckOverlapModule, only: FMS_CheckOverlap
 #ifdef OPENFMS_ENABLE_LIBNDI
-   use iso_c_binding, only: c_double, c_int, c_int64_t
+   use, intrinsic :: iso_c_binding, only: c_double, c_int, c_int64_t
    use ndi_fortran_api, only: ndi_session
 #endif
    implicit none
@@ -34,14 +34,17 @@ contains
       real(kind=c_double), dimension(:), allocatable :: molecular_geometry(:)
 
       ! Error out if OpenFMS is calling this function with unexpected arguments
-      if (calculate_gradient .and. calculate_coupling) &
+      if (calculate_gradient .and. calculate_coupling) then
          call FMS_DieError('OpenFMS unexpectedly requested both gradient and coupling.')
+      end if
 
-      if (calculate_gradient .and. state_i /= state_j) &
+      if (calculate_gradient .and. state_i /= state_j) then
          call FMS_DieError('OpenFMS requested gradient but state_i /= state_j.')
+      end if
 
-      if (calculate_coupling .and. state_i == state_j) &
+      if (calculate_coupling .and. state_i == state_j) then
          call FMS_DieError('OpenFMS requested coupling but state_i = state_j.')
+      end if
 
       ! Create LibNDI session and pass electronic structure request information
       molecular_geometry = trajectory%get_pos()
@@ -73,7 +76,6 @@ contains
 
    end subroutine RunLibNDI
 
-
    ! Private helper routines only compiled when LibNDI is enabled
 #ifdef OPENFMS_ENABLE_LIBNDI
    pure function as_c_int(value) result(c_value)
@@ -84,7 +86,6 @@ contains
       c_value = int(value, kind=c_int64_t)
 
    end function as_c_int
-
 
    function create_libndi_session(trajectory, &
                                   molecular_geometry, &
@@ -101,7 +102,7 @@ contains
 
       type(ndi_session) :: session
 
-      character(len=2), parameter :: backend_name = "et"
+      character(len=2), parameter :: backend_name = 'et'
 
       if (calculate_gradient) then
 
@@ -145,7 +146,6 @@ contains
 
    end function create_libndi_session
 
-
    subroutine extract_electronic_structure_data_from_session(session, &
                                                              trajectory, &
                                                              state_i, &
@@ -171,8 +171,8 @@ contains
 
       if (FMS_StepRejected() .or. session%step_rejected()) then
 
-         write(fmiOut, *)"Step rejected!"
-         flush(fmiOut)
+         write (fmiOut, *) 'Step rejected!'
+         flush (fmiOut)
 
       else
 
@@ -196,7 +196,6 @@ contains
 
    end subroutine extract_electronic_structure_data_from_session
 
-
    subroutine extract_energies_from_session(session, trajectory, state_i, state_j)
 
       type(ndi_session), intent(inout) :: session
@@ -218,7 +217,6 @@ contains
 
    end subroutine extract_energies_from_session
 
-
    subroutine extract_derivative_coupling_from_session(session, trajectory, state_i, state_j)
 
       type(ndi_session), intent(inout) :: session
@@ -229,13 +227,12 @@ contains
 
       nac = session%get_coupling(as_c_int(state_i), as_c_int(state_j))
       trajectory%ElecStruc%DerivMat(state_i, state_j, :) = nac
-      trajectory%ElecStruc%DerivMat(state_j, state_i, :) = - nac
+      trajectory%ElecStruc%DerivMat(state_j, state_i, :) = -nac
 
       trajectory%ESFlags%ZDerivCurrent(state_i, state_j) = .true.
       trajectory%ESFlags%ZDerivCurrent(state_j, state_i) = .true.
 
    end subroutine extract_derivative_coupling_from_session
-
 
    subroutine extract_gradient_from_session(session, trajectory, state_i)
 

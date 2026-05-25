@@ -1,7 +1,7 @@
 module CheckOverlapModule
    use GlobalModule, only: DefReal, DefInt, fmiOut, FMS_RejectStep, gldMaxEDiff, &
                            glzRejectAllStateFlip
-   use TrajectoryModule, only: T_Trajectory
+   use TrajectoryModule
    implicit none
    private
 
@@ -20,7 +20,7 @@ contains
       logical :: ImportantState
 
 1999  format('========================================================')
-2000  format("WARNING: Trajectory jumped an intersection.")
+2000  format('WARNING: Trajectory jumped an intersection.')
 
       if (.not. T1%ESFlags%zESExists) then
          if (allocated(T1%ElecStruc%ElecPhase)) T1%ElecStruc%ElecPhase = 1.0d0
