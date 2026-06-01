@@ -278,20 +278,14 @@ contains
 ! * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   subroutine WriteBundle(B, nfile_in)
+   subroutine WriteBundle(B, nf)
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 ! writes the Bundle out to a flat, plain text file
 ! this is used for restarting the Trajectory
       type(T_TrajectoryBundle), intent(in) :: B
-      integer(kind=DefInt), optional :: nfile_in
-
-      integer(kind=DefInt) :: nf ! unit number to write to
+      integer(kind=DefInt), intent(in) :: nf
 
       integer(kind=DefInt) :: ntraj, ndead, npart, n, ncbfs
-
-! set which file we are writing to
-      nf = 6
-      if (present(nfile_in)) nf = nfile_in
 
 1     format(i6, 34x, a) ! integer   format with label
 2     format(f14.2, 26x, a) ! time type format with label
@@ -427,22 +421,16 @@ contains
 ! * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 !
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   subroutine WriteTraj(T1, nfile_in)
+   subroutine WriteTraj(T1, nf)
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 ! writes out the trajectory structure to a specefied file
       type(T_Trajectory), intent(in) :: T1
-      integer(kind=DefInt), optional :: nfile_in
+      integer(kind=DefInt), intent(in) :: nf
 
       real(kind=DefReal) :: Coupling(T1%NumStates - 1, T1%NumDimensions), ForceVector(T1%NumDimensions)
-      integer(kind=DefInt) :: nf, & ! unit number to write to
-                              nstate, i, & !
-                              npart, n, ns, ns2
+      integer(kind=DefInt) :: nstate, i, npart, n, ns, ns2
 
       logical :: ZCouplingCurrent(T1%NumStates)
-
-! set which file we are writing to
-      nf = 6
-      if (present(nfile_in)) nf = nfile_in
 
       npart = T1%NumParticles
       ns = T1%StateID
@@ -549,25 +537,19 @@ contains
    end subroutine WriteTraj
 
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   subroutine ReadTraj(T1, nfile_in)
+   subroutine ReadTraj(T1, nf)
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-! writes out the trajectory structure to a specefied file
+! writes out the trajectory structure to a specified file
       type(T_Trajectory), intent(inout) :: T1
-      integer(kind=DefInt), optional :: nfile_in
+      integer(kind=DefInt), intent(in) :: nf
 
       real(kind=DefReal) :: Coupling(T1%NumStates - 1, T1%NumDimensions), ForceVector(T1%NumDimensions)
 
       real(kind=DefReal), allocatable :: vec(:)
-      integer(kind=DefInt) :: nf, & ! unit number to write to
-                              nstate, i, & !
-                              npart, ndim, n, ns, ns2
+      integer(kind=DefInt) :: nstate, i, npart, ndim, n, ns, ns2
 
       logical :: ZCouplingCurrent(T1%NumStates)
       character(len=200) :: line
-
-! set which file we are reading from
-      nf = 5
-      if (present(nfile_in)) nf = nfile_in
 
       npart = T1%NumParticles
       nstate = T1%NumStates
@@ -757,7 +739,6 @@ contains
 ! WTF: We shouldn't just blidly ignore all errors!
       integer(kind=DefInt) :: ierr ! catch errors that may be thrown
       integer(kind=DefInt) :: rows, cols
-      real(kind=DefReal), allocatable :: values(:)
       character(len=500) :: header
 
 3     format(10(1x, es15.8))
@@ -784,12 +765,11 @@ contains
       read (nf, '(A)', iostat=ierr) header
       if (ierr /= 0) call FMS_DieError('Error reading TC blob restart header')
       call require_header(header, '# TC Blob')
-      call read_real_block_until_header(nf, values, header)
-      if (allocated(ES%OldBlob)) deallocate (ES%OldBlob)
-      if (size(values) > 0) then
-         allocate (ES%OldBlob(size(values)))
-         ES%OldBlob = values
+      if (allocated(ES%OldBlob)) then
+         read (nf, 3, iostat=ierr) ES%OldBlob
+         if (ierr /= 0) call FMS_DieError('Error reading TC blob from restart file')
       end if
+      call read_next_restart_header(nf, header, 'Error reading MSPT2 coefficient restart header')
 
       call require_header(header, '# MSPT2 Coeffs')
       read (nf, 3, iostat=ierr) ES%OldMSPT2C
@@ -919,82 +899,16 @@ contains
 
       if (ierr /= 0) call FMS_DieError(message)
    end subroutine require_io_ok
-
-   subroutine read_real_block_until_header(nf, values, next_header)
-      integer(kind=DefInt), intent(in) :: nf
-      real(kind=DefReal), allocatable, intent(out) :: values(:)
-      character(len=500), intent(out) :: next_header
-
-      integer(kind=DefInt) :: ios
-      character(len=1000) :: line
-
-      allocate (values(0))
-      next_header = ''
-
-      do
-         read (nf, '(A)', iostat=ios) line
-         if (ios /= 0) exit
-         if (len_trim(line) == 0) cycle
-
-         if (index(adjustl(line), '#') == 1) then
-            next_header = line
-            exit
-         end if
-
-         call append_real_values_from_line(values, line)
-      end do
-   end subroutine read_real_block_until_header
-
-   subroutine append_real_values_from_line(values, line)
-      real(kind=DefReal), allocatable, intent(inout) :: values(:)
-      character(len=*), intent(in) :: line
-
-      integer(kind=DefInt) :: pos, first, last, line_len, old_size
-      real(kind=DefReal) :: value
-      real(kind=DefReal), allocatable :: tmp(:)
-      character(len=80) :: token
-
-      line_len = len_trim(line)
-      pos = 1
-      do while (pos <= line_len)
-         do while (pos <= line_len .and. (line(pos:pos) == ' ' .or. line(pos:pos) == char(9)))
-            pos = pos + 1
-         end do
-         if (pos > line_len) exit
-
-         first = pos
-         do while (pos <= line_len .and. line(pos:pos) /= ' ' .and. line(pos:pos) /= char(9))
-            pos = pos + 1
-         end do
-         last = pos - 1
-
-         token = line(first:last)
-         read (token, *) value
-
-         old_size = size(values)
-         allocate (tmp(old_size + 1))
-         if (old_size > 0) tmp(1:old_size) = values
-         tmp(old_size + 1) = value
-         call move_alloc(tmp, values)
-      end do
-   end subroutine append_real_values_from_line
-
 ! * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 !           PARTICLE
 ! * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 !
 
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   subroutine WriteParticle(P, nfile_in)
+   subroutine WriteParticle(P, nf)
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
       type(T_Particle), intent(in) :: P
-      integer(kind=DefInt), optional :: nfile_in
-
-      integer(kind=DefInt) :: nf ! unit number to write to
-
-! set which file we are writing to
-      nf = 6
-      if (present(nfile_in)) nf = nfile_in
+      integer(kind=DefInt), intent(in) :: nf
 
 1     format(i6, 34x, a) ! integer   format with label
 3     format(e17.10, 24x, a) ! real      format with label
@@ -1005,20 +919,14 @@ contains
       write (nf, 3) P%Mass, ' / Mass'
       write (nf, 3) P%Charge, ' / Charge'
       write (nf, 3) P%AtomicNum, ' / Atomic number'
-
    end subroutine WriteParticle
 
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   subroutine ReadParticle(P, nfile_in)
+   subroutine ReadParticle(P, nf)
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
       type(T_Particle), intent(inout) :: P
-      integer(kind=DefInt), optional :: nfile_in
-
-      integer(kind=DefInt) :: nf ! unit number to write to
-
-! set which file we are writing to
-      nf = 5
-      if (present(nfile_in)) nf = nfile_in
+      !> Unit number to write to
+      integer(kind=DefInt), intent(in) :: nf
 
       read (nf, *) P%ParticleID
       read (nf, *) P%Elmnt
@@ -1026,7 +934,6 @@ contains
       read (nf, *) P%Mass
       read (nf, *) P%Charge
       read (nf, *) P%AtomicNum
-
    end subroutine ReadParticle
 
 end module RestartModule

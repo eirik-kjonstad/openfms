@@ -38,16 +38,18 @@ module TerachemModule
    interface
       subroutine MPI_Send(buf, count, datatype, dest, tag, comm, ierr)
          implicit none
-         type(*), dimension(*) :: buf
-         integer :: count, datatype, dest, tag, comm, ierr
+         type(*), dimension(*), intent(in) :: buf
+         integer, intent(in) :: count, datatype, dest, tag, comm
+         integer, intent(inout) :: ierr
       end subroutine MPI_Send
 
       subroutine MPI_Recv(buf, count, datatype, source, tag, comm, status, ierr)
          import MPI_STATUS_SIZE
          implicit none
-         type(*), dimension(*) :: buf
-         integer :: count, datatype, source, tag, comm, ierr
-         integer :: status(MPI_STATUS_SIZE)
+         type(*), dimension(*), intent(inout) :: buf
+         integer, intent(in) :: count, datatype, source, comm, tag
+         integer, intent(inout) :: ierr
+         integer, intent(inout) :: status(MPI_STATUS_SIZE)
       end subroutine MPI_Recv
    end interface
 #endif
@@ -58,12 +60,12 @@ contains
    subroutine InitTerachem(NumParticles, NumStates)
       use GlobalModule, only: BohrToAng
       use ElecStrucModule
+      integer(kind=DefInt), intent(in) :: NumParticles, NumStates
 
       integer, parameter :: CLEN = 128
       integer(kind=DefInt) :: natoms, nqmmm
       real(kind=DefReal), allocatable :: atcoords(:, :)
       character(len=:), allocatable :: server_name
-      integer(kind=DefInt) :: NumParticles, NumStates
       character(len=2), allocatable :: atom_types(:)
       integer(kind=DefInt) :: bufints(20)
       integer :: status(MPI_STATUS_SIZE)
@@ -348,6 +350,7 @@ contains
       type(T_Trajectory), intent(inout) :: T_FMS
       integer(kind=DefInt), intent(in) :: iCalcState, jCalcState
       logical, intent(in) :: CalcCoup
+
       integer(DefInt), save :: first_call = 1
       real(kind=DefReal), allocatable :: atcoords(:, :), tmpcoords(:)
       integer(kind=DefInt) :: bufints(20)
