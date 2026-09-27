@@ -44,42 +44,20 @@ with the same MPI library. Even then, succesfully establishing the connection be
 might be tricky. We highly recommend using the provided `run_fms_tc.sh` script for this purpose.
 
 ### CMake support
-CMake can build the default standalone analytical-potential backend:
 
+OpenFMS can be used with the eT electronic structure package via LibNDI (an adapter between the two programs).
+For installation instructions, see the LibNDI repository. If LibNDI is installed manually (instead of via the package manager),
+then OpenFMS must be configured and connected to the LibNDI installation, as follows:
 ```console
 # Configure
-cmake -S . -B build
+cmake -S . -B build-et -DOPENFMS_BACKEND=libndi -DCMAKE_PREFIX_PATH=/path/to/libndi/install -DCMAKE_BUILD_TYPE=Release
 # Compile
 cmake --build build -j
-# Run tests
-ctest --test-dir build --output-on-failure
+# Run tests 
+ctest --test-dir build-et --output-on-failure
 ```
-
-To build OpenFMS with the LibNDI backend, install LibNDI first and then point
-CMake at the LibNDI installation:
-
-```console
-# Configure
-cmake -S . -B build-libndi -DOPENFMS_BACKEND=libndi -DCMAKE_PREFIX_PATH=/path/to/libndi/install
-# Compile
-cmake --build build-libndi -j
-# Run tests, including LibNDI-labelled integration tests
-ctest --test-dir build-libndi --output-on-failure
-```
-
-If CMake cannot find LibNDI, pass the package directory directly instead:
-
-```console
-cmake -S . -B build-libndi -DOPENFMS_BACKEND=libndi -Dlibndi_DIR=/path/to/libndiConfig.cmake
-```
-
 OpenFMS and LibNDI should be built with compatible Fortran compilers and
 runtime libraries.
-
-For an Accelerate-backed LibNDI installation on macOS, add
-`-DCMAKE_BUILD_TYPE=Release` to the configure command. The default GNU debug
-build enables floating-point traps for division by zero and overflow, which
-can interrupt Accelerate's LAPACK eigenvalue routines during eT calculations.
 
 ## Development
 
