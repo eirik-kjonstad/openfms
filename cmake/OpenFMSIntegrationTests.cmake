@@ -1,4 +1,12 @@
 function(openfms_add_integration_tests openfms_target)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  add_test(
+    NAME restart.compatibility
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/restart_compat.py"
+            "$<TARGET_FILE:${openfms_target}>"
+  )
+  set_tests_properties(restart.compatibility PROPERTIES LABELS "integration;restart")
+
   # Loop through tests/ and add all directories with capitalized first letter
   # (note: capitalization is a convention in project for excluding tests)
   file(GLOB OPENFMS_TEST_DIRS

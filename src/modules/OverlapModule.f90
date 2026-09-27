@@ -1,6 +1,7 @@
 ! Copyright Todd J. Martinez and Raphael D. Levine, 1994
 module OverlapModule
    use GlobalModule
+   use ToyModelModule, only: GAIMS_model_params
    use ParticleModule
    use TrajectoryModule
    use TrajectoryCalcsModule, only: FMS_Forces, FMS_PotentialT, FMS_KineticT, &
@@ -910,19 +911,22 @@ contains
          S_ij = overlap_trajectory(T1, T2)
       end if
 
-! I don't understand the need for the minus
-! but it is important, the norm is not conserved otherwise
-!
-! TODO(danielhollas): On HDF_free branch, there's this additional comment,
-! but there's no minus sign anymore! We should make sure the formula below is correct.
-!
-! Tuesday, 20 December 2011 12:01:21
-!  Worked out the problem:
-!     overlap_dx   = < g1 | d/dx | g2 >
-! This equation actually needs
-!     overlap_dx_2 = < g1 | d/dx_2 | g2 >
-! A little algebra shows
-!     overlap_dx  = -overlap_dx_2
+      !  The necessity of the minus sign in the first term can be seen by looking
+      !  at the i-th TBF
+      !
+      !  χ_i = N exp(-α * (R - R_i)**2 + i P_i (R-R_i) + i ɣ_i)
+      !
+      !  Then taking the gradient of chi_i with respect to the nuclear configuration
+      !  space variable R (not the parameter!) we get
+      !
+      !  ∇_R χ_i = [ α (R - R_i) + i P_i ] χ_i
+      !
+      ! while if we take the gradient with respect to the parameter
+      ! R_i (the center of the Gaussian) we get
+      !
+      !  ∇_{R_i} χ_i = [- α (R - R_i) - i P_i ] χ_i
+      !
+      !  Thus it follows that ∇_R χ_i = - ∇_{R_i} χ_i
       S_dot = (-dot_product(T2%get_vel(), &
                             overlap_dx_trajectory(T1, T2, S_ij)) &
                + dot_product(FMS_Forces(T2), &
@@ -1031,6 +1035,7 @@ contains
       complex(kind=DefComp), intent(in) :: S_ij
       real(kind=DefReal) :: x_cent, x_1, x_2, p_1, p_2, sigma_G, alpha_1, alpha_2
       complex(kind=DefComp) :: PotEn, dE, dSOC, roe
+      real(kind=DefReal) :: r_sigma
 
       if (glIMethod /= 4) then
          call FMS_DieError('SPA1 only available for GAIMS 1D Toy Model')
@@ -1042,6 +1047,7 @@ contains
       p_2 = T2%Particle(1)%get_mom(1)
       alpha_1 = T1%Particle(1)%width
       alpha_2 = T2%Particle(1)%width
+      r_sigma = GAIMS_model_params%r_sigma
 
       x_cent = (alpha_1 * x_1 + alpha_2 * x_2) / (alpha_1 + alpha_2) !centroid position
       ! roe from appendix A of Vanicek, J. Chem. Phys.,2013 139, 034112
@@ -1060,8 +1066,8 @@ contains
          PotEn = dSOC * S_ij * roe
       else !for interstate case D
          !Derivative of SO_{I,J}^{Msi,Msj}(X_c) in Eq(11) from Granucci, J. Chem. Phys., 2012, 137, 22A501
-         if (((glGrsigma - 1.d0) < x_cent) .and. (x_cent < (glGrsigma + 1.d0))) then
-            sigma_G = 12.d0 * (((x_cent - glGrsigma)**2) / (2.d0**3)) - 3.d0 / 2.d0
+         if (((r_sigma - 1.d0) < x_cent) .and. (x_cent < (r_sigma + 1.d0))) then
+            sigma_G = 12.d0 * (((x_cent - r_sigma)**2) / (2.d0**3)) - 3.d0 / 2.d0
          else
             sigma_G = 0.d0
          end if

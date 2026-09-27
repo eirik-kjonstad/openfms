@@ -8,11 +8,16 @@ module RestartModule
    private
 
    public :: GetRestart, PutRestart
-   integer(kind=DefInt), public :: inIRestart, & !> Determines whether this is a restart (1 = restart, 0 = not restart)
-                                   RestartStep ! Number of steps between archived restarts
+   !> Determines whether this is a restart (1 = restart, 0 = not restart)
+   integer(kind=DefInt), public :: inIRestart
+   !> Number of steps between archived restarts
+   integer(kind=DefInt), public :: RestartStep
+   !> Number of steps between archived restarts
    integer(kind=DefReal), public :: inIRestartTraj(maxtrajlimit)
+   !> Time from which to restart in Checkpoint.txt
    real(kind=DefReal), public :: RestartTime
-   logical, public :: zRedoRestartES !> Redo the electronic structure calculation for restarted step?
+   !> Redo the electronic structure calculation for restarted step?
+   logical, public :: zRedoRestartES
 contains
 
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -38,13 +43,13 @@ contains
          write (fmiOut, *) 'Taking restart from Last_Bundle.txt'
       end if
       long_name = trim(FMSWorkingDir)//trim(short_name)
-!temp_name = trim(FMSWorkingDir)//'.tmp.'//trim(short_name)
+!temp_name = trim(FMSWorkingDir)//".tmp."//trim(short_name)
 
 ! . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 ! Check that the file exists
       inquire (file=long_name, exist=file_exists)
       if (.not. file_exists) then
-         call FMS_DieError('Restart file '''//trim(long_name)//''' not found')
+         call FMS_DieError("Restart file '"//trim(long_name)//"' not found")
       end if
 
 ! . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -159,13 +164,14 @@ contains
                            numstates=B%NumStates, &
                            numparticles=B%NumParticles, &
                            ncbfs=B%NCBFs)
+
          itrajnew = 0
          do itraj = 1, B%numTraj
 !    TODO(danielhollas): It looks like this code is currently broken from non-GAIMS simulations?
 !    The following if statement should be uncommented!
 !    if (any(inirestarttraj(:).eq.B%trajectory(itraj)%trajid)) then
             itrajnew = itrajnew + 1
-            Btemp%Trajectory(itrajnew) = B%Trajectory(itraj)
+            call Btemp%Trajectory(itrajnew)%copy_from(B%Trajectory(itraj))
 
 !bfec
             if (glzCentroids) then
@@ -175,9 +181,10 @@ contains
 !         if (any(inirestarttraj(:).eq.B%trajectory(jtraj)%trajid)) then
                   CBFj = B%Trajectory(jtraj)%CBF !not ideal way, but for now let's see
                   jtrajnew = jtrajnew + 1
+                  if (CBFi == CBFj) cycle
                   iCent = ((CBFi - 2) * (CBFi - 1)) / 2 + CBFj
 !           jCent=((iTrajnew-2)*(iTrajnew-1))/2+jTrajnew
-                  Btemp%Centroids(iCent) = B%Centroids(iCent)
+                  call Btemp%Centroids(iCent)%copy_from(B%Centroids(iCent))
 !         endif
                end do
 !       do jtraj=1,B%numTraj-1 !centroid
@@ -191,9 +198,10 @@ contains
             end if
 !    endif
          end do
+
          if (B%NumDeadTraj > 0) then !copy dead trajectories
             do iTraj = 1, B%NumDeadTraj
-               Btemp%DeadTraj(iTraj) = B%DeadTraj(iTraj)
+               call Btemp%DeadTraj(iTraj)%copy_from(B%DeadTraj(iTraj))
             end do
             Btemp%DeadH = B%DeadH
          end if
@@ -209,7 +217,9 @@ contains
 
 !Find the dead trajectory to restart from
          do itraj = 1, B%numDeadTraj
-            if (inIRestartTraj(1) == B%DeadTraj(ITraj)%TrajID) Btemp%Trajectory(1) = B%DeadTraj(ITraj)
+            if (inIRestartTraj(1) == B%DeadTraj(ITraj)%TrajID) then
+               call Btemp%Trajectory(1)%copy_from(B%DeadTraj(ITraj))
+            end if
          end do
 !Set the current time to the trajectory's deadtime
          Btemp%CurrentTime = Btemp%Trajectory(1)%DeadTime
@@ -226,14 +236,14 @@ contains
 
       end select
 
-      B = Btemp
+      call B%copy_from(Btemp)
       call Btemp%destroy()
 
    end subroutine prune_bundle
 
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 ! Made some changes here to make sure that a usable copy of the
-! 'Last_Bundle.txt' file exists at all times. This was becoming a problem for
+! "Last_Bundle.txt" file exists at all times. This was becoming a problem for
 ! large calculations where writing this file takes non-negligible amounts
 ! of time. -- EGH
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -370,15 +380,15 @@ contains
 
 ! copy this info to the rest of the trajectories in the bundle
       do n = 2, ntraj
-         B%Trajectory(n) = T
+         call B%Trajectory(n)%copy_from(T)
       end do
       do n = 1, ndead
-         B%DeadTraj(n) = T
+         call B%DeadTraj(n)%copy_from(T)
       end do
 !bfec
       if (glzCentroids) then
          do n = 1, ncbfs * (ncbfs - 1) / 2
-            B%Centroids(n) = T
+            call B%Centroids(n)%copy_from(T)
          end do
       end if
 
@@ -549,7 +559,6 @@ contains
       integer(kind=DefInt) :: nstate, i, npart, ndim, n, ns, ns2
 
       logical :: ZCouplingCurrent(T1%NumStates)
-      character(len=200) :: line
 
       npart = T1%NumParticles
       nstate = T1%NumStates
@@ -568,10 +577,7 @@ contains
          read (nf, *) T1%SWISS%BirthDate
          read (nf, *) T1%SWISS%ParentOverlap
       end if
-      read (nf, '(A)') line
-      if (index(line, '# Last spawn') == 0) then
-         call FMS_DieError('Unsupported restart trajectory format: expected ''# Last spawn''')
-      end if
+      read (nf, *) ! Last spawn
       read (nf, *) T1%LastSpawn
       read (nf, *) ! Last time
       read (nf, *) T1%SpawnTime
@@ -675,14 +681,11 @@ contains
       type(T_ElecStruc), intent(in) :: ES
       integer(kind=DefInt), intent(in) :: nf
 
-! WTF: We shouldn't just blidly ignore all errors!
-      integer(kind=DefInt) :: ierr ! catch errors that may be thrown
+      integer(kind=DefInt) :: ierr
       integer(kind=DefInt) :: rows, cols
 
 3     format(10(1x, es15.8))
 
-      rows = 0
-      cols = 0
       if (allocated(ES%OldOrbitals)) then
          rows = size(ES%OldOrbitals, dim=1)
          cols = size(ES%OldOrbitals, dim=2)
@@ -694,8 +697,6 @@ contains
          write (nf, *)
       end if
 
-      rows = 0
-      cols = 0
       if (allocated(ES%OldCIVecs)) then
          rows = size(ES%OldCIVecs, dim=1)
          cols = size(ES%OldCIVecs, dim=2)
@@ -711,18 +712,14 @@ contains
       write (nf, 3, iostat=ierr) ES%OverlapMatrix
       call require_io_ok(ierr, 'Error writing overlap matrix to restart file')
 
-      write (nf, *) '# TC Blob'
       if (allocated(ES%OldBlob)) then
+         write (nf, *) '# TC Blob'
          write (nf, 3, iostat=ierr) ES%OldBlob
          call require_io_ok(ierr, 'Error writing TC blob to restart file')
       end if
 
-      write (nf, *) '# MSPT2 Coeffs'
-      write (nf, 3, iostat=ierr) ES%OldMSPT2C
-      call require_io_ok(ierr, 'Error writing MSPT2 coefficients to restart file')
-
-      write (nf, *) '# Electronic Phases'
       if (allocated(ES%ElecPhase)) then
+         write (nf, *) '# Electronic Phases'
          write (nf, *, iostat=ierr) ES%ElecPhase
          call require_io_ok(ierr, 'Error writing electronic phases to restart file')
       end if
@@ -736,8 +733,7 @@ contains
       type(T_ElecStruc), intent(inout) :: ES
       integer(kind=DefInt), intent(in) :: nf
 
-! WTF: We shouldn't just blidly ignore all errors!
-      integer(kind=DefInt) :: ierr ! catch errors that may be thrown
+      integer(kind=DefInt) :: ierr
       integer(kind=DefInt) :: rows, cols
       character(len=500) :: header
 
@@ -746,12 +742,14 @@ contains
       read (nf, '(A)', iostat=ierr) header
       if (ierr /= 0) call FMS_DieError('Error reading electronic-structure restart header')
 
+      ! Read orbitals
       call parse_matrix_header(header, '# Orbitals', rows, cols)
       call resolve_orbital_restart_dimensions(rows, cols)
       call read_matrix_from_unit(ES%OldOrbitals, nf, rows, cols, 'orbital matrix')
       call read_next_restart_header(nf, header, 'Error reading CI vector restart header')
       if (rows > 0) esNBasis = rows
 
+      ! Read CI vectors
       call parse_matrix_header(header, '# CI vectors', rows, cols)
       call resolve_ci_restart_dimensions(rows, cols, size(ES%PotEn))
       call read_matrix_from_unit(ES%OldCIVecs, nf, rows, cols, 'CI vector matrix')
@@ -762,31 +760,72 @@ contains
       read (nf, 3, iostat=ierr) ES%OverlapMatrix
       if (ierr /= 0) call FMS_DieError('Error reading overlap matrix from restart file')
 
-      read (nf, '(A)', iostat=ierr) header
-      if (ierr /= 0) call FMS_DieError('Error reading TC blob restart header')
-      call require_header(header, '# TC Blob')
-      if (allocated(ES%OldBlob)) then
-         read (nf, 3, iostat=ierr) ES%OldBlob
-         if (ierr /= 0) call FMS_DieError('Error reading TC blob from restart file')
-      end if
-      call read_next_restart_header(nf, header, 'Error reading MSPT2 coefficient restart header')
-
-      call require_header(header, '# MSPT2 Coeffs')
-      read (nf, 3, iostat=ierr) ES%OldMSPT2C
-      if (ierr /= 0) call FMS_DieError('Error reading MSPT2 coefficients from restart file')
-
-      read (nf, '(A)', iostat=ierr) header
-      if (ierr /= 0) call FMS_DieError('Error reading electronic phase restart header')
-      call require_header(header, '# Electronic Phases')
-!DEBUG - changed v from read(nf,3,iostat=ierr)
-      if (allocated(ES%ElecPhase)) then
-         read (nf, *, iostat=ierr) ES%ElecPhase
-         if (ierr /= 0) call FMS_DieError('Error reading electronic phases from restart file')
-      else
-         read (nf, '(A)', iostat=ierr) header
-         if (ierr == 0 .and. len_trim(header) > 0) backspace (nf)
-      end if
+      call read_optional_restart_sections(ES, nf)
    end subroutine ReadElecStruc
+
+   subroutine read_optional_restart_sections(ES, nf)
+      !! Read current optional sections and consume obsolete sections from old checkpoints.
+      !! Leave separators and the next trajectory/bundle record for the caller.
+      use, intrinsic :: iso_fortran_env, only: iostat_end
+      type(T_ElecStruc), intent(inout) :: ES
+      integer(kind=DefInt), intent(in) :: nf
+      character(len=500) :: header
+      integer :: ierr, records, i
+      logical :: read_blob, read_phases
+      real(kind=DefReal) :: legacy_coeffs(size(ES%PotEn), size(ES%PotEn))
+
+3     format(10(1x, es15.8))
+
+      read_blob = .false.
+      read_phases = .false.
+      do
+         records = 0
+         do
+            read (nf, '(A)', iostat=ierr) header
+            records = records + 1
+            if (ierr == iostat_end) exit
+            call require_io_ok(ierr, 'Error reading optional restart section')
+            if (len_trim(header) > 0) exit
+         end do
+         if (ierr == iostat_end) then
+            ! Backspace over the endfile record as well as any blank records.
+            do i = 1, records
+               backspace (nf)
+            end do
+            exit
+         end if
+
+         select case (trim(adjustl(header)))
+         case ('# TC Blob')
+            read_blob = .true.
+            if (allocated(ES%OldBlob)) then
+               read (nf, 3, iostat=ierr) ES%OldBlob
+               call require_io_ok(ierr, 'Error reading TC blob from restart file')
+            end if
+         case ('# MSPT2 Coeffs')
+            ! This field is no longer stored in T_ElecStruc.
+            read (nf, 3, iostat=ierr) legacy_coeffs
+            call require_io_ok(ierr, 'Error reading legacy MSPT2 coefficients from restart file')
+         case ('# Electronic Phases')
+            read_phases = .true.
+            if (allocated(ES%ElecPhase)) then
+               read (nf, *, iostat=ierr) ES%ElecPhase
+               call require_io_ok(ierr, 'Error reading electronic phases from restart file')
+            end if
+         case default
+            do i = 1, records
+               backspace (nf)
+            end do
+            exit
+         end select
+      end do
+      if (allocated(ES%OldBlob) .and. .not. read_blob) then
+         call FMS_DieError('Missing TC blob in restart file')
+      end if
+      if (allocated(ES%ElecPhase) .and. .not. read_phases) then
+         call FMS_DieError('Missing electronic phases in restart file')
+      end if
+   end subroutine read_optional_restart_sections
 
    subroutine read_next_restart_header(nf, header, error_message)
       integer(kind=DefInt), intent(in) :: nf
@@ -803,6 +842,10 @@ contains
    end subroutine read_next_restart_header
 
    subroutine resolve_orbital_restart_dimensions(rows, cols)
+      !!
+      !! Resolve old-orbital matrix dimensions from the restart header or from
+      !! an already-initialized backend, and check that both sources agree.
+      !!
       use ElecStrucModule, only: esNBasis
       integer(kind=DefInt), intent(inout) :: rows, cols
 
@@ -818,9 +861,14 @@ contains
          rows = esNBasis
          cols = esNBasis
       end if
+
    end subroutine resolve_orbital_restart_dimensions
 
    subroutine resolve_ci_restart_dimensions(rows, cols, num_states)
+      !!
+      !! Resolve CI vector dimensions from the restart header or from an
+      !! already-initialized backend, and check that both sources agree.
+      !!
       use ElecStrucModule, only: esLCIVec
       integer(kind=DefInt), intent(inout) :: rows, cols
       integer(kind=DefInt), intent(in) :: num_states
@@ -840,13 +888,16 @@ contains
          rows = num_states
          cols = esLCIVec
       end if
+
    end subroutine resolve_ci_restart_dimensions
 
    subroutine read_matrix_from_unit(matrix, nf, rows, cols, name)
+      !!
+      !! Reads named matrix from nf unit
+      !!
       real(kind=DefReal), allocatable, intent(inout) :: matrix(:, :)
       integer(kind=DefInt), intent(in) :: nf, rows, cols
       character(len=*), intent(in) :: name
-
       integer(kind=DefInt) :: ierr
 
 3     format(10(1x, es15.8))
@@ -861,36 +912,48 @@ contains
          read (nf, 3, iostat=ierr) matrix
          if (ierr /= 0) call FMS_DieError('Error reading '//trim(name)//' from restart file')
       end if
+
    end subroutine read_matrix_from_unit
 
    subroutine parse_matrix_header(header, label, rows, cols)
+      !!
+      !! Reads header with expected label (e.g., "# CI vectors") and extracts
+      !! the dimensions of the stored CI vectors according to the format
+      !! "# CI vectors [#rows] [#cols]".
+      !!
       character(len=*), intent(in) :: header, label
       integer(kind=DefInt), intent(out) :: rows, cols
-
       integer(kind=DefInt) :: ios, start_pos
-      character(len=:), allocatable :: trimmed_header
+      character(len=len(header)) :: adjusted_header
 
       call require_header(header, label)
+
       rows = -1
       cols = -1
-
-      trimmed_header = adjustl(header)
+      adjusted_header = adjustl(header)
       start_pos = len_trim(label) + 1
-      if (len_trim(trimmed_header) >= start_pos) then
-         read (trimmed_header(start_pos:), *, iostat=ios) rows, cols
+      if (len_trim(adjusted_header) >= start_pos) then
+         read (adjusted_header(start_pos:), *, iostat=ios) rows, cols
          if (ios /= 0) then
             rows = -1
             cols = -1
          end if
       end if
+
    end subroutine parse_matrix_header
 
    subroutine require_header(header, label)
+      !!
+      !! Sanity check that expected header is actually == label
+      !!
       character(len=*), intent(in) :: header, label
 
       if (index(adjustl(header), trim(label)) /= 1) then
+
          call FMS_DieError('Unsupported restart trajectory format: expected '''//trim(label)//'''')
+
       end if
+
    end subroutine require_header
 
    subroutine require_io_ok(ierr, message)

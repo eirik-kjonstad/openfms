@@ -76,6 +76,11 @@ cmake -S . -B build-libndi -DOPENFMS_BACKEND=libndi -Dlibndi_DIR=/path/to/libndi
 OpenFMS and LibNDI should be built with compatible Fortran compilers and
 runtime libraries.
 
+For an Accelerate-backed LibNDI installation on macOS, add
+`-DCMAKE_BUILD_TYPE=Release` to the configure command. The default GNU debug
+build enables floating-point traps for division by zero and overflow, which
+can interrupt Accelerate's LAPACK eigenvalue routines during eT calculations.
+
 ## Development
 
 Please see the [Contribution Guide](CONTRIBUTING.md).
