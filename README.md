@@ -43,8 +43,7 @@ to connect the OpenFMS and TeraChem processes. It is crucial that both TeraChem 
 with the same MPI library. Even then, succesfully establishing the connection between the two processes
 might be tricky. We highly recommend using the provided `run_fms_tc.sh` script for this purpose.
 
-### CMake support
-
+### Running simulations using the eT interface
 OpenFMS can be used with the eT electronic structure package via LibNDI (an adapter between the two programs).
 For installation instructions, see the LibNDI repository. If LibNDI is installed manually (instead of via the package manager),
 then OpenFMS must be configured and connected to the LibNDI installation, as follows:
@@ -56,8 +55,6 @@ cmake --build build -j
 # Run tests 
 ctest --test-dir build-et --output-on-failure
 ```
-OpenFMS and LibNDI should be built with compatible Fortran compilers and
-runtime libraries.
 
 ## Development
 
