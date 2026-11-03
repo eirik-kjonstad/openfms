@@ -1,6 +1,10 @@
  &control
 
 !------ Initialization -------!
+! The legacy 120-au checkpoint predates the Hamiltonian NAC sign fix.
+! Its state-2 trajectory amplitude has been negated to preserve the relative
+! amplitude convention for the coupled states 2 and 3. This reproduces the
+! uninterrupted populations and energies without changing the reference data.
  IRestart=1                 !restart from bundle file (any nonzero number signals a restart)
 ! zRedoRestartES=.true.      !redo the electronic structure calculation for restarted step
  InitState=3                 !initial trajectory's state (1 = groundstate)
