@@ -50,17 +50,27 @@ to connect the OpenFMS and TeraChem processes. It is crucial that both TeraChem 
 with the same MPI library. Even then, succesfully establishing the connection between the two processes
 might be tricky. We highly recommend using the provided `run_fms_tc.sh` script for this purpose.
 
-### Running simulations using the eT interface
-OpenFMS can be used with the eT electronic structure package via LibNDI (an adapter between the two programs).
-For installation instructions, see the LibNDI repository. If LibNDI is installed manually (instead of via the package manager),
-then OpenFMS must be configured and connected to the LibNDI installation, as follows:
+### CMake support
+CMake uses the built-in toy potentials by default.
+
 ```console
 # Configure
-cmake -S . -B build-et -DOPENFMS_BACKEND=libndi -DCMAKE_PREFIX_PATH=/path/to/libndi/install -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build
 # Compile
 cmake --build build -j
-# Run tests 
-ctest --test-dir build-et --output-on-failure
+# Run tests
+ctest --test-dir build --output-on-failure
+```
+
+### LibNDI interface
+
+To run eT calculations, install [LibNDI](https://github.com/eirik-kjonstad/libndi) and set `Model='libndi'` in `Control.dat`.
+Use a Release build to avoid floating-point traps in the electronic structure libraries.
+
+```console
+cmake -S . -B build-libndi -DOPENFMS_BACKEND=libndi -DCMAKE_PREFIX_PATH=/path/to/libndi/install -DCMAKE_BUILD_TYPE=Release
+cmake --build build-libndi -j
+ctest --test-dir build-libndi -L libndi --output-on-failure
 ```
 
 ## Development

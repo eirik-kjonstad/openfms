@@ -6,7 +6,6 @@ module TerachemModule
                            glirestTC, gldTripletShift, glzRejectAllStateFlip, &
                            FMS_RejectStep, FMS_DieError, set_terachem_finalizer
    use TrajectoryModule
-   use CheckOverlapModule, only: FMS_CheckOverlap
 #ifdef TeraChem
    use mpi, only: MPI_COMM_NULL, MPI_COMM_WORLD, MPI_ANY_SOURCE, MPI_ANY_TAG, MPI_SUCCESS, &
                   MPI_INTEGER, MPI_DOUBLE_PRECISION, MPI_CHARACTER, MPI_STATUS_SIZE
@@ -22,7 +21,7 @@ module TerachemModule
 !      TeraChem's job to square its internal variable with what FMS
 !      thinks it will be getting.
    private
-   public :: InitTerachem, tc_finalize, RunTerachem
+   public :: InitTerachem, tc_finalize, RunTerachem, FMS_CheckOverlap
 
    ! Sleep interval in miliseconds while waiting for TC calculation to finish.
    ! For now, this is hardcoded.
@@ -658,6 +657,126 @@ contains
 
       first_call = 0
    end subroutine RunTerachem
+#endif
+
+!>
+!!    Check the overlap matrix for state flipping
+!!
+!!    Record any states flipping sign.
+!!    Reject the timestep if two states have flipped character.
+!<
+   subroutine FMS_CheckOverlap(T1, SMat, nstate)
+      use ElecStrucModule
+      type(T_Trajectory), intent(inout) :: T1
+      integer(kind=DefInt), intent(in) :: nstate
+      real(kind=DefReal), intent(in) :: SMat(nstate, nstate)
+
+      integer(kind=DefInt) :: IState, JState, ioccstate
+
+      real(kind=DefReal) :: SCI_II, SCI_IJ, SCI_JI, SCI_JJ
+      real(kind=defReal) :: E_occ, E_I, E_J, E_occ_old, E_I_old, E_J_old
+
+      logical :: ImportantState
+
+1999  format('========================================================')
+2000  format('WARNING: Trajectory jumped an intersection.')
+
+!     Don't bother correcting phase if there was no electronic structure previously stored
+      if (.not. T1%ESFlags%zESExists) then
+         T1%ElecStruc%ElecPhase = 1.0d0
+         return
+      end if
+
+      ioccstate = T1%StateID
+!
+!     Make sure the CI Vector is consistent since the last timestep
+!
+
+      do IState = 2, T1%NumStates
+         do JState = 1, IState - 1
+
+!
+!    Calculate dot products SCI_KL=CIVec(State K)(t) .dot. CIVec(State L)(t-dt)
+!
+            SCI_II = SMat(IState, IState)
+            SCI_JJ = SMat(JState, JState)
+            SCI_IJ = SMat(IState, JState)
+            SCI_JI = SMat(JState, IState)
+
+#ifdef TeraChem
+            write (*, *) 'Overlap matrix for states:', IState, JState
+            write (*, *) SCI_II, SCI_JI
+            write (*, *) SCI_IJ, SCI_JJ
+            write (*, *)
+#endif
+
+            if (abs(SCI_II) + abs(SCI_JJ) < abs(SCI_IJ) + abs(SCI_JI)) then
+
+!
+!     States I and J  have flipped character
+!     Attempt to reject the timestep
+
+!     Is at least one of these states important (i.e. is it the occupied state, or
+!     coupled to the occupied state)?  This is determined from the energy gaps.
+!     Note: in the case of a centroid, there are two relevant states, but only
+!     one is indexed in the data structure.  This is fine, however, as both states
+!     will be considered important based on the energy criterion (if the energy
+!     criterion is not met, then there is no coupling between the states, so it is
+!     unnecessary to keep track of them.
+
+               ImportantState = .false.
+!     Gather energies
+               E_occ = T1%ElecStruc%PotEn(ioccstate)
+               E_I = T1%ElecStruc%PotEn(Istate)
+               E_J = T1%ElecStruc%PotEn(Jstate)
+
+!     Consider the previous timestep energy gaps as well, because a state flip
+!     may have artificially taken a coupled state out of the coupling region
+               E_occ_old = T1%ElecStruc%OldPotEn(ioccstate)
+               E_I_old = T1%ElecStruc%OldPotEn(Istate)
+               E_J_old = T1%ElecStruc%OldPotEn(Jstate)
+
+               if (abs(E_I - E_occ) < gldMaxEDiff) ImportantState = .true.
+               if (abs(E_J - E_occ) < gldMaxEDiff) ImportantState = .true.
+               if (abs(E_I_old - E_occ_old) < gldMaxEDiff) ImportantState = .true.
+               if (abs(E_J_old - E_occ_old) < gldMaxEDiff) ImportantState = .true.
+
+               write (fmiOut, 1999)
+               write (fmiOut, 2000)
+               call T1%print_id()
+1001           format('SCI_', 2i2, ':', f10.6, ' SCI_', 2i2, ':', f10.6)
+               write (fmiOut, 1001) jState, jState, SCI_JJ, jState, iState, SCI_JI
+               write (fmiOut, 1001) iState, jState, SCI_IJ, iState, iState, SCI_II
+               write (fmiOut, 1999)
+!     If user option RejectAllstateFlip=.false., only reject the step if one of
+!      the states was an important state
+               if ((glzRejectAllStateFlip .or. ImportantState) .and. .not.  &
+           &        T1%ESFlags%zIgnoreErrors) then
+                  call FMS_RejectStep(.true.)
+                  return
+               end if
+            end if
+
+         end do
+      end do
+
+!     Correct phase based on diagonal overlap.
+!     Note: this is also how we correct phase when two states have flipped.
+!     The assumption that allows us to consider only the diagonal overlap in determining
+!     the phase is that in a single step the states are not rotated by more than +-pi/4 .
+!     Note - if this assumption does not hold then we would be unable to distinguish a rotation of
+!     |t| > 90degree from a rotation of t-180 with two sign flips.
+      do IState = 1, T1%NumStates
+         SCI_II = SMat(IState, IState)
+         if (SCI_II < 0.0d0) then
+            write (6, '("  Sign of CIVecs changed in state",i3)') iState
+            T1%ElecStruc%ElecPhase(iState) = -1.0d0 * T1%ElecStruc%ElecPhase(iState)
+         end if
+      end do
+
+   end subroutine FMS_CheckOverlap
+
+#ifdef TeraChem
    subroutine wait_for_terachem(tc_comm)
       integer, intent(in) :: tc_comm
       integer :: status(MPI_STATUS_SIZE)

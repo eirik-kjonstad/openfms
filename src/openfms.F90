@@ -76,7 +76,7 @@ program OpenFMS
    ! but does not actually call the electronic structure code yet...
    call FMS_ESInit(NumParticles, NumStates)
 
-   ! Here we make the first call to external electronic structure interfaces.
+   ! Here we make the first call to TeraChem et al!
    ! Must be separate from FMS_ESInit to prevent circular module dependency
    call initialize_interface(NumParticles, NumStates, tc_port_name)
 
@@ -280,6 +280,8 @@ contains
       select case (gliModel)
       case (glModelType%TOY)
          write (fmiOut, *) '     FMSZero: analytical potential'
+      case (glModelType%LIBNDI)
+         write (fmiOut, *) '     LibNDI interface'
       case (glModelType%QUANTICS)
          write (fmiOut, *) '     Quantics interface     '
       case default

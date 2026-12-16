@@ -91,7 +91,6 @@ contains
 
       ! write energies
       write (IUnit, '(f10.2,6(1x,f14.9))') B1%CurrentTime, PotQM, KinQM, PotQM + KinQM, PotCl, KinCl, PotCl + KinCl
-      flush (IUnit)
 
    end subroutine FMS_WriteFEnergy
 
@@ -168,7 +167,6 @@ contains
 
       Corr = overlap_bundle(B1, B_init)
       write (iUnit, '(f10.2,4(1x,f12.9))') B1%CurrentTime, abs(Corr)**2, Corr
-      flush (IUnit)
 
    contains
 

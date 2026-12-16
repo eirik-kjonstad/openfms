@@ -227,7 +227,6 @@ contains
       end do
       write (unit=iunit, fmt='(5(f10.4))') &
          t%phase, t%amplitude%re, t%amplitude%im, FMS_Weight(t), real(t%stateID)
-      flush (iunit)
 
    end subroutine FMS_WriteFTrajDump
 !>
@@ -570,7 +569,6 @@ contains
       ! 4. Write the couplings
       write (IUnit, 2) T%get_time(), (sqrt(sum(FMS_Coupling(T, i, j)**2)), j=1, nstate), &
          (FMS_CoupDotVel(T, j), j=1, nstate)
-      flush (IUnit)
 
    end subroutine FMS_WriteFCouple
 !>
@@ -636,7 +634,6 @@ contains
       end if
 
       write (IUnit, 2) T%get_time(), Coup(1:k)
-      flush (IUnit)
 
    end subroutine FMS_WriteFSOCouple
 !>
@@ -971,7 +968,6 @@ contains
             FMS_TransDipole(t, j)
       end do
       write (unit=iunit, fmt=*) ! End of data line
-      flush (iunit)
 
    end subroutine FMS_WriteFTDipole
 !>
@@ -1022,7 +1018,6 @@ contains
       else
          write (iunit, 2) time, (Potential(T, j), j=1, nstate), Kinetic(T) + Potential(T, i)
       end if
-      flush (iunit)
 
    end subroutine FMS_WriteFPotEn
 !>

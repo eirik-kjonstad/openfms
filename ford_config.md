@@ -6,4 +6,4 @@ display: public
 output_dir: ./developer_docs
 ---
 
-Auto-generated developer documentation for OpenFMS
+Auto-generated developer documentation for OpenFMS 

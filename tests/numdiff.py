@@ -43,30 +43,22 @@ def read_custom_threshold(fname):
     return 10 ** (-thr)
 
 
-def read_sign_insensitive(fname):
-    """Reads filename patterns whose numeric signs may differ."""
-    with open(fname, encoding="utf-8") as f:
-        return {line.strip() for line in f if line.strip() and not line.startswith("#")}
-
-
-def compare_numbers(test, reference, absolute_tolerance, ignore_sign):
-    if ignore_sign:
-        delta = abs(abs(float(reference)) - abs(float(test)))
-    else:
-        delta = abs(float(reference) - float(test))
+def compare_numbers(test, reference, absolute_tolerance):
+    delta = abs(float(reference) - float(test))
     if delta > absolute_tolerance:
         print("Significant numerical difference!")
         print(f"Reference = {reference} Test = {test} Delta = {delta:.2e}")
         sys.exit(1)
 
 
-def compare_lines(numbers1, numbers2, absolute_tolerance, ignore_sign):
+def compare_lines(numbers1, numbers2, absolute_tolerance):
     """Compare each element of numbers1 and numbers2"""
     for test, reference in zip(numbers1, numbers2):
         if test == reference:
             continue
 
         try:
+            # Rounding to significant precision
             dec1 = +decimal.Decimal(test)
             dec2 = +decimal.Decimal(reference)
         except decimal.InvalidOperation:
@@ -75,7 +67,7 @@ def compare_lines(numbers1, numbers2, absolute_tolerance, ignore_sign):
             new_test = [s.strip("()") for s in test.split(",")]
             new_reference = [s.strip("()") for s in reference.split(",")]
             if len(new_test) == 2 and len(new_reference) == 2:
-                compare_lines(new_test, new_reference, absolute_tolerance, ignore_sign)
+                compare_lines(new_test, new_reference, absolute_tolerance)
                 continue
             else:
                 print("Non-numerical difference found!")
@@ -84,17 +76,30 @@ def compare_lines(numbers1, numbers2, absolute_tolerance, ignore_sign):
                 sys.exit(1)
 
         if dec1 == dec2:
+            return
+
+        # Compare sign, exponents, and digits separately
+        sign1, digits1, exp1 = dec1.as_tuple()
+        sign2, digits2, exp2 = dec2.as_tuple()
+        if sign1 != sign2 or exp1 != exp2:
+            compare_numbers(test, reference, absolute_tolerance)
             continue
-        if ignore_sign and abs(dec1) == abs(dec2):
-            continue
 
-        compare_numbers(test, reference, absolute_tolerance, ignore_sign)
+        ints1 = ""
+        ints2 = ""
+        # Compare last 10 significant digits
+        for j in digits1[-10:]:
+            ints1 += str(j)
+        for j in digits2[-10:]:
+            ints2 += str(j)
+        ints1 = int(ints1)
+        ints2 = int(ints2)
+        # This allows to get rid off insignificant rounding errors
+        if abs(ints1 - ints2) != 1:
+            compare_numbers(test, reference, absolute_tolerance)
 
 
-def parse_diff(fname, absolute_tolerance, sign_insensitive_files):
-    test_file = os.path.basename(fname).removesuffix(".diff")
-    ignore_sign = "*" in sign_insensitive_files or test_file in sign_insensitive_files
-
+def parse_diff(fname, absolute_tolerance):
     with open(fname, encoding="utf-8") as f:
         # If the file is empty something is wrong
         # (e.g. file for comparison was not even generated)
@@ -124,23 +129,19 @@ def parse_diff(fname, absolute_tolerance, sign_insensitive_files):
                 print("Test:")
                 print(split[0])
                 sys.exit(1)
-            compare_lines(diff1, diff2, absolute_tolerance, ignore_sign)
+            compare_lines(diff1, diff2, absolute_tolerance)
 
 
 if __name__ == "__main__":
-    absolute_tolerance = 1e-8
+    absolute_tolerance = 2e-15
     # If an individual test needs a higher tolerance, it can do so
     # by specifying the exponent in file "NUM_THRE" in the test folder.
     # For example, NUM_THRE containing "3" will set tolerance = 1e-3
     THR_FNAME = "NUM_THRE"
     if os.path.isfile(THR_FNAME):
         absolute_tolerance = read_custom_threshold(THR_FNAME)
-    sign_insensitive_files = set()
-    SIGN_FNAME = "IGNORE_SIGN"
-    if os.path.isfile(SIGN_FNAME):
-        sign_insensitive_files = read_sign_insensitive(SIGN_FNAME)
 
     inpfile = read_cmd()
     print("Comparing numerical differences in file " + inpfile)
-    parse_diff(inpfile, absolute_tolerance, sign_insensitive_files)
+    parse_diff(inpfile, absolute_tolerance)
     sys.exit(0)

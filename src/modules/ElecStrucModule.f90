@@ -179,16 +179,10 @@ contains
          eszDipoleMoment = .true.
          eszPartialCharges = .true.
 
-      case (glModelType%QUANTICS)
-         eszAnalyticForces = .true.
-         eszNACoupVec = .true.
-         esnOrbs = esNBasis
-         esNElecPhase = NumStates
-         eszTransDipole = .false.
-         eszDipoleMoment = .false.
-         eszPartialCharges = .false.
-
       case (glModelType%LIBNDI)
+         esNElecPhase = NumStates
+
+      case (glModelType%QUANTICS)
          eszAnalyticForces = .true.
          eszNACoupVec = .true.
          esnOrbs = esNBasis

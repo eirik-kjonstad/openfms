@@ -57,7 +57,7 @@ module GlobalModule
       !> Interface to Quantics (currently not implemented)
       integer(DefInt) :: QUANTICS = 2
       !> Interface to LibNDI
-      integer(DefInt) :: LIBNDI = 15
+      integer(DefInt) :: LIBNDI = 3
    end type t_ModelType
 
    type(t_ModelType), parameter :: glModelType = t_ModelType()

@@ -1,29 +1,4 @@
 function(openfms_add_unit_tests openfms_core_target)
-  if(OPENFMS_BACKEND STREQUAL "libndi")
-    # Archive the production objects so the test can replace only the interface's
-    # backend API, while exercising the real force accessor and rejection flags.
-    add_library(openfms_rejection_test_core STATIC $<TARGET_OBJECTS:${openfms_core_target}>)
-    add_executable(openfms_libndi_rejection_test
-      unit_tests/libndi/mock_ndi_fortran_api.F90
-      src/modules/InterfaceLibNDIModule.F90
-      unit_tests/libndi/test_libndi_rejection.F90
-    )
-    set_target_properties(openfms_libndi_rejection_test PROPERTIES
-      Fortran_MODULE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/rejection_test_modules"
-    )
-    target_include_directories(openfms_libndi_rejection_test BEFORE PRIVATE
-      "${CMAKE_CURRENT_BINARY_DIR}/rejection_test_modules"
-      "${CMAKE_CURRENT_BINARY_DIR}/modules"
-    )
-    target_compile_definitions(openfms_libndi_rejection_test PRIVATE
-      OPENFMS_ENABLE_LIBNDI OPENFMS_LIBNDI_HAS_REJECTION_REASON
-    )
-    target_link_libraries(openfms_libndi_rejection_test PRIVATE openfms_rejection_test_core)
-    openfms_configure_fortran_target(openfms_libndi_rejection_test)
-    add_test(NAME unit.LibNDIRejection COMMAND openfms_libndi_rejection_test)
-    set_tests_properties(unit.LibNDIRejection PROPERTIES LABELS "unit;LibNDI")
-  endif()
-
   set(OPENFMS_UNIT_TEST_SOURCES
     unit_tests/main.F90
     unit_tests/test_bundle.F90
@@ -55,7 +30,6 @@ function(openfms_add_unit_tests openfms_core_target)
     ParticleModule
     ThermoModule
     TrajectoryModule
-    OverlapModule
     QMLSubmodule
   )
 

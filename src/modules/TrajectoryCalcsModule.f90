@@ -206,11 +206,11 @@ contains
       case (glModelType%TC)
          call RunTerachem(T1, iCalcState, jCalcState, zCalcCoup)
 
-      case (glModelType%QUANTICS)
-         call RunQuantics(T1, iCalcState, jCalcState, zCalcCoup)
-
       case (glModelType%LIBNDI)
          call RunLibNDI(T1, iCalcState, jCalcState, zCalcCoup, zCalcForce)
+
+      case (glModelType%QUANTICS)
+         call RunQuantics(T1, iCalcState, jCalcState, zCalcCoup)
       case default
          call FMS_DieError('Invalid iModel variable')
 
@@ -1017,6 +1017,7 @@ contains
       do IState = 1, T1%NumStates
          SCI_II = dot_product(CIV(IState, :), OCIV(IState, :))
          if (SCI_II < 0.0d0) then
+            write (6, '("  Sign of CIVecs changed in state",i3)') iState
             T1%ElecStruc%ElecPhase(iState) = -1.0d0 * T1%ElecStruc%ElecPhase(iState)
          end if
       end do

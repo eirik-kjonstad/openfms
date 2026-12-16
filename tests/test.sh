@@ -139,10 +139,10 @@ function clean {
   rm -f *.diff
 }
 
-# List of all possible FMS and electronic-structure scratch/output files.
+# List of all possible FMS output files.
 # Used by `make testclean` to cleanup test directories.
 # TODO!
-output_files=(?.dat CFxn.dat SDot.dat *et_scc_cc*decision.dat fort.0 Out.xyz forces.*.xyz positions.*.xyz positions.*.dcd *.[1-9] *.out *.log Checkpoint.txt Last_Bundle.txt *-pes.csv *_checkpoint_state *_checkpoint_state.*.snapshot *_state_* *_traj* cc_pes scc_pes orbital_coefficients* restarted_orbital_coefficients* ci_vectors* amplitudes*)
+output_files=(?.dat CFxn.dat SDot.dat fort.0 Out.xyz forces.*.xyz positions.*.xyz positions.*.dcd *.[1-9] *.out *.log Checkpoint.txt Last_Bundle.txt)
 
 # Run all tests
 if [[ $TESTS = "all" ]];then
@@ -165,6 +165,10 @@ passed=0
 
 for dir in ${folders[@]}
 do
+   # The Makefile build has no LibNDI backend. CTest selects eT tests explicitly.
+   if [[ $TESTS = all && $ACTION = test && $dir = ET_* ]]; then
+      continue
+   fi
    if [[ ! -d $dir ]];then
       echo "Directory $dir not found. Exiting prematurely."
       exit 1
@@ -174,6 +178,9 @@ do
 
    # Always clean the test directory before runnning the test.
    clean ${output_files[@]}
+   if [[ $dir = ET_* ]]; then
+      rm -f *_traj* *-pes.csv et_scc_cc_backend_decision.dat et_scc_cc_checkpoint_state
+   fi
 
    # If we just want to clean the directories,
    # we skip the the actual test here
@@ -184,15 +191,11 @@ do
    fi
 
    # For tests that require restart
-   if [[ -f Last_Bundle.txt.initial ]]; then
-      cp Last_Bundle.txt.initial Last_Bundle.txt
-   fi
-   if [[ -f Checkpoint.txt.initial ]]; then
-      cp Checkpoint.txt.initial Checkpoint.txt
-   fi
-   if [[ -f et_scc_cc_checkpoint_state.initial ]]; then
-      cp et_scc_cc_checkpoint_state.initial et_scc_cc_checkpoint_state
-   fi
+   for file in Last_Bundle.txt Checkpoint.txt et_scc_cc_checkpoint_state; do
+      if [[ -f "$file.initial" ]]; then
+         cp "$file.initial" "$file"
+      fi
+   done
 
    # Don't exit on errors in the rest of the script, since fms invocation can fail
    # and this makes the code simpler.

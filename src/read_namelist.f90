@@ -21,7 +21,7 @@ subroutine FMS_ReadNameList(NumParticles, NumStates, NumTraj, SimulationTime)
    implicit none
    ! Newline character
    character(len=*), parameter :: NL = new_line('A')
-   character(len=*), parameter :: AVAILABLE_MODELS = 'TOY, TC, QUANTICS, LIBNDI'
+   character(len=*), parameter :: AVAILABLE_MODELS = 'TOY, TC, LIBNDI'
 
    integer(kind=DefInt), intent(inout) :: NumParticles, NumStates, NumTraj
    real(kind=DefReal), intent(inout) :: SimulationTime
@@ -506,7 +506,7 @@ subroutine FMS_ReadNameList(NumParticles, NumStates, NumTraj, SimulationTime)
       gliModel = glModelType%QUANTICS
    case ('tc')
       gliModel = glModelType%TC
-   case ('libndi', 'et')
+   case ('libndi')
       gliModel = glModelType%LIBNDI
    case default
       write (error_unit, *) 'ERROR in Control.dat: Unknown model "' &

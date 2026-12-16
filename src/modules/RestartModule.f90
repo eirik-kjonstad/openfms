@@ -394,7 +394,7 @@ contains
 
       ! Now read in the Trajectories
       do n = 1, ntraj
-         call read_next_restart_header(nf, header, 'Error reading live trajectory header')
+         read (nf, '(A)') header
          call require_header(header, '############### Live trajectory')
          call ReadTraj(B%Trajectory(n), nf)
          call B%Trajectory(n)%set_time(time)
@@ -402,7 +402,7 @@ contains
 
       if (glzCentroids) then
          do n = 1, nCBFs * (nCBFs - 1) / 2
-            call read_next_restart_header(nf, header, 'Error reading centroid header')
+            read (nf, '(A)') header
             call require_header(header, '###############   Centroid')
             call ReadTraj(B%Centroids(n), nf)
             call B%Centroids(n)%set_time(time)
@@ -410,7 +410,7 @@ contains
       end if
 
       do n = 1, ndead
-         call read_next_restart_header(nf, header, 'Error reading dead trajectory header')
+         read (nf, '(A)') header
          call require_header(header, '############### Dead trajectory')
          call ReadTraj(B%DeadTraj(n), nf)
          call B%DeadTraj(n)%set_time(time)
@@ -665,7 +665,7 @@ contains
 
       read (nf, *) T1%Phase
       read (nf, *) T1%Amplitude
-      call ReadElecStruc(T1%ElecStruc, nf)
+      call ReadElecStruc(T1%ElecStruc, nstate, nf)
       T1%ESFlags%zESExists = .true.
       T1%ESFlags%zPotEnCurrent = .true.
       if (zRedoRestartES) then
@@ -686,8 +686,6 @@ contains
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
       type(T_ElecStruc), intent(in) :: ES
       integer(kind=DefInt), intent(in) :: nf
-
-      integer(kind=DefInt) :: ierr
       integer(kind=DefInt) :: rows, cols
 
 3     format(10(1x, es15.8))
@@ -696,8 +694,7 @@ contains
          rows = size(ES%OldOrbitals, dim=1)
          cols = size(ES%OldOrbitals, dim=2)
          write (nf, *) '# Orbitals', rows, cols
-         write (nf, 3, iostat=ierr) ES%OldOrbitals
-         call require_io_ok(ierr, 'Error writing orbital matrix to restart file')
+         write (nf, 3) ES%OldOrbitals
       else
          write (nf, *) '# Orbitals', 0, 0
          write (nf, *)
@@ -707,144 +704,97 @@ contains
          rows = size(ES%OldCIVecs, dim=1)
          cols = size(ES%OldCIVecs, dim=2)
          write (nf, *) '# CI vectors', rows, cols
-         write (nf, 3, iostat=ierr) ES%OldCIVecs
-         call require_io_ok(ierr, 'Error writing CI vector matrix to restart file')
+         write (nf, 3) ES%OldCIVecs
       else
          write (nf, *) '# CI vectors', 0, 0
          write (nf, *)
       end if
 
       write (nf, *) '# Overlap matrix'
-      write (nf, 3, iostat=ierr) ES%OverlapMatrix
-      call require_io_ok(ierr, 'Error writing overlap matrix to restart file')
-
+      write (nf, 3) ES%OverlapMatrix
       if (allocated(ES%OldBlob)) then
          write (nf, *) '# TC Blob'
-         write (nf, 3, iostat=ierr) ES%OldBlob
-         call require_io_ok(ierr, 'Error writing TC blob to restart file')
+         write (nf, 3) ES%OldBlob
       end if
-
       if (allocated(ES%ElecPhase)) then
          write (nf, *) '# Electronic Phases'
-         write (nf, *, iostat=ierr) ES%ElecPhase
-         call require_io_ok(ierr, 'Error writing electronic phases to restart file')
+         write (nf, *) ES%ElecPhase
       end if
 
    end subroutine WriteElecStruc
 
-! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   subroutine ReadElecStruc(ES, nf)
-! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+   subroutine ReadElecStruc(ES, nstate, nf)
+
       use ElecStrucModule, only: esNBasis, esLCIVec
       type(T_ElecStruc), intent(inout) :: ES
+      integer(kind=DefInt), intent(in) :: nstate
       integer(kind=DefInt), intent(in) :: nf
-
-      integer(kind=DefInt) :: ierr
       integer(kind=DefInt) :: rows, cols
       character(len=500) :: header
+      real(DefReal), allocatable :: junk_matrix(:, :)
 
 3     format(10(1x, es15.8))
 
-      read (nf, '(A)', iostat=ierr) header
-      if (ierr /= 0) call FMS_DieError('Error reading electronic-structure restart header')
-
       ! Read orbitals
+      read (nf, '(A)') header
       call parse_matrix_header(header, '# Orbitals', rows, cols)
       call resolve_orbital_restart_dimensions(rows, cols)
       call read_matrix_from_unit(ES%OldOrbitals, nf, rows, cols, 'orbital matrix')
-      call read_next_restart_header(nf, header, 'Error reading CI vector restart header')
       if (rows > 0) esNBasis = rows
 
       ! Read CI vectors
+      call read_next_restart_header(nf, header)
       call parse_matrix_header(header, '# CI vectors', rows, cols)
       call resolve_ci_restart_dimensions(rows, cols, size(ES%PotEn))
       call read_matrix_from_unit(ES%OldCIVecs, nf, rows, cols, 'CI vector matrix')
-      call read_next_restart_header(nf, header, 'Error reading overlap matrix restart header')
       if (cols > 0) esLCIVec = cols
 
+      call read_next_restart_header(nf, header)
       call require_header(header, '# Overlap matrix')
-      read (nf, 3, iostat=ierr) ES%OverlapMatrix
-      if (ierr /= 0) call FMS_DieError('Error reading overlap matrix from restart file')
+      read (nf, 3) ES%OverlapMatrix
 
-      call read_optional_restart_sections(ES, nf)
+      call read_next_restart_header(nf, header)
+      if (allocated(ES%OldBlob)) then
+         call require_header(header, '# TC Blob')
+         read (nf, 3) ES%OldBlob
+         call read_next_restart_header(nf, header)
+      else
+         if (check_header(header, '# TC Blob')) call read_next_restart_header(nf, header)
+      end if
+
+      ! Backwards compatibility
+      if (check_header(header, '# MSPT2 Coeffs')) then
+         call read_matrix_from_unit(junk_matrix, nf, nstate, nstate, 'MSPT2 Coeffs')
+         call read_next_restart_header(nf, header)
+      end if
+
+      if (allocated(ES%ElecPhase)) then
+         call require_header(header, '# Electronic Phases')
+         read (nf, *) ES%ElecPhase
+      else
+         if (check_header(header, '# Electronic Phases')) read (nf, *)
+      end if
+
+      ! We might have read one extra header, in which case we must go back one line
+      if (check_header(header, '###############')) backspace (nf)
+
    end subroutine ReadElecStruc
 
-   subroutine read_optional_restart_sections(ES, nf)
-      !! Read current optional sections and consume obsolete sections from old checkpoints.
-      !! Leave separators and the next trajectory/bundle record for the caller.
-      use, intrinsic :: iso_fortran_env, only: iostat_end
-      type(T_ElecStruc), intent(inout) :: ES
-      integer(kind=DefInt), intent(in) :: nf
-      character(len=500) :: header
-      integer :: ierr, records, i
-      logical :: read_blob, read_phases
-      real(kind=DefReal) :: legacy_coeffs(size(ES%PotEn), size(ES%PotEn))
-
-3     format(10(1x, es15.8))
-
-      read_blob = .false.
-      read_phases = .false.
-      do
-         records = 0
-         do
-            read (nf, '(A)', iostat=ierr) header
-            records = records + 1
-            if (ierr == iostat_end) exit
-            call require_io_ok(ierr, 'Error reading optional restart section')
-            if (len_trim(header) > 0) exit
-         end do
-         if (ierr == iostat_end) then
-            ! Backspace over the endfile record as well as any blank records.
-            do i = 1, records
-               backspace (nf)
-            end do
-            exit
-         end if
-
-         select case (trim(adjustl(header)))
-         case ('# TC Blob')
-            read_blob = .true.
-            if (allocated(ES%OldBlob)) then
-               read (nf, 3, iostat=ierr) ES%OldBlob
-               call require_io_ok(ierr, 'Error reading TC blob from restart file')
-            end if
-         case ('# MSPT2 Coeffs')
-            ! This field is no longer stored in T_ElecStruc.
-            read (nf, 3, iostat=ierr) legacy_coeffs
-            call require_io_ok(ierr, 'Error reading legacy MSPT2 coefficients from restart file')
-         case ('# Electronic Phases')
-            read_phases = .true.
-            if (allocated(ES%ElecPhase)) then
-               read (nf, *, iostat=ierr) ES%ElecPhase
-               call require_io_ok(ierr, 'Error reading electronic phases from restart file')
-            end if
-         case default
-            do i = 1, records
-               backspace (nf)
-            end do
-            exit
-         end select
-      end do
-      if (allocated(ES%OldBlob) .and. .not. read_blob) then
-         call FMS_DieError('Missing TC blob in restart file')
-      end if
-      if (allocated(ES%ElecPhase) .and. .not. read_phases) then
-         call FMS_DieError('Missing electronic phases in restart file')
-      end if
-   end subroutine read_optional_restart_sections
-
-   subroutine read_next_restart_header(nf, header, error_message)
+   subroutine read_next_restart_header(nf, header)
+      !!
+      !! Reads the next non-empty restart header
+      !!
       integer(kind=DefInt), intent(in) :: nf
       character(len=500), intent(out) :: header
-      character(len=*), intent(in) :: error_message
 
-      integer(kind=DefInt) :: ierr
-
+      header = ''
       do
-         read (nf, '(A)', iostat=ierr) header
-         if (ierr /= 0) call FMS_DieError(error_message)
+         read (nf, '(A)', end=100) header
          if (len_trim(header) > 0) exit
       end do
+
+      ! Reached end-of-file, return empty string
+100   return
    end subroutine read_next_restart_header
 
    subroutine resolve_orbital_restart_dimensions(rows, cols)
@@ -976,12 +926,6 @@ contains
 
    end subroutine require_header
 
-   subroutine require_io_ok(ierr, message)
-      integer(kind=DefInt), intent(in) :: ierr
-      character(len=*), intent(in) :: message
-
-      if (ierr /= 0) call FMS_DieError(message)
-   end subroutine require_io_ok
 ! * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
 !           PARTICLE
 ! * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
