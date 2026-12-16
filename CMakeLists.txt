@@ -70,6 +70,25 @@ openfms_add_core_library(openfms_core)
 if(OPENFMS_BACKEND STREQUAL "libndi")
   target_link_libraries(openfms_core PUBLIC libndi::libndi)
   target_compile_definitions(openfms_core PUBLIC OPENFMS_ENABLE_LIBNDI)
+
+  # Older LibNDI releases report rejection without a diagnostic string.
+  include(CheckFortranSourceCompiles)
+  include(CMakePushCheckState)
+  cmake_push_check_state(RESET)
+  set(CMAKE_REQUIRED_LIBRARIES libndi::libndi)
+  unset(OPENFMS_LIBNDI_HAS_REJECTION_REASON CACHE)
+  check_fortran_source_compiles([=[
+    program check_reason
+      use ndi_fortran_api, only: ndi_session
+      implicit none
+      type(ndi_session) :: session
+      print *, session%rejection_reason()
+    end program
+  ]=] OPENFMS_LIBNDI_HAS_REJECTION_REASON SRC_EXT F90)
+  cmake_pop_check_state()
+  if(OPENFMS_LIBNDI_HAS_REJECTION_REASON)
+    target_compile_definitions(openfms_core PRIVATE OPENFMS_LIBNDI_HAS_REJECTION_REASON)
+  endif()
 endif()
 openfms_add_executable(openfms openfms_core "${OPENFMS_BUILD_INFO_SOURCE}")
 

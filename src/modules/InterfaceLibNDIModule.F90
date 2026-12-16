@@ -1,5 +1,5 @@
 module InterfaceLibNDIModule
-   use GlobalModule, only: DefReal, DefInt, fmiOut, gldEShift, FMS_DieError, FMS_StepRejected
+   use GlobalModule, only: DefReal, DefInt, fmiOut, gldEShift, FMS_DieError, FMS_StepRejected, FMS_RejectStep
    use TrajectoryModule
    use CheckOverlapModule, only: FMS_CheckOverlap
 #ifdef OPENFMS_ENABLE_LIBNDI
@@ -161,6 +161,27 @@ contains
       logical, intent(in) :: calculate_gradient
 
       real(kind=DefReal), dimension(:, :), allocatable :: SMat
+      character(len=:), allocatable :: rejection_reason
+
+      ! A backend rejection must reach the integrator before it checks whether
+      ! forces are current. Rejected results must not update phases or ES data.
+      if (session%step_rejected()) then
+#ifdef OPENFMS_LIBNDI_HAS_REJECTION_REASON
+         rejection_reason = session%rejection_reason()
+#else
+         rejection_reason = ''
+#endif
+         if (len_trim(rejection_reason) == 0) rejection_reason = 'No detailed reason supplied by backend.'
+         write (fmiOut, '(a,i0,a)') 'Step rejected by LibNDI (trajectory ', trajectory%TrajID, '):'
+         write (fmiOut, '(a)') '  '//rejection_reason
+         flush (fmiOut)
+         call FMS_RejectStep(.true.)
+         if (.not. FMS_StepRejected()) then
+            call FMS_DieError('LibNDI rejected the electronic structure, but timestep rejection is disabled '// &
+                              'or suppressed at the minimum timestep.')
+         end if
+         return
+      end if
 
       ! Retrieve state overlap matrix
       ! S_ij = < prev_i(x0) | current_j(x) >
@@ -169,9 +190,10 @@ contains
       ! CheckOverlap may make FMS_StepRejected() => true e.g. in case of intersection jumps
       call FMS_CheckOverlap(trajectory, SMat, trajectory%NumStates)
 
-      if (FMS_StepRejected() .or. session%step_rejected()) then
+      if (FMS_StepRejected()) then
 
-         write (fmiOut, *) 'Step rejected!'
+         write (fmiOut, '(a,i0,a)') &
+            'Step rejected by OpenFMS electronic-state overlap check (trajectory ', trajectory%TrajID, ').'
          flush (fmiOut)
 
       else
