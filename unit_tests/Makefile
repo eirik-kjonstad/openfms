@@ -1,9 +1,12 @@
 # All source files in this folder should have .F90 suffix!
 SUFFIXES = .F90
 LIBFMS = ../src/libfms.a
-INCFLAGS = -I../src/modules
+INCFLAGS += -I../src/modules
 MAKEFILE = Makefile
 CONFIG = ../CONFIGFMS
+ifeq ($(ESP),qml)
+LIBQML = ../QuantumModelLib/libQMLFull.a
+endif
 
 .PHONY: clean run
 
@@ -22,7 +25,7 @@ run: test
 
 # Create a driver binary "test"
 test: main.o $(TESTOBJECTS) $(TESTDRIVEOBJS)
-	$(FC) $(LDFLAGS) main.o $(TESTDRIVEOBJS) $(TESTOBJECTS) $(LIBFMS) -o test
+	$(FC) $(LDFLAGS) main.o $(TESTDRIVEOBJS) $(TESTOBJECTS) $(LIBFMS) $(LIBQML) -o test
 
 main.o: main.F90 $(TESTOBJECTS) $(TESTDRIVEOBJS)
 

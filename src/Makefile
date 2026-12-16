@@ -51,7 +51,7 @@ MODFILES = modules/globalmodule.mod modules/fmsmodule.mod modules/eispackmodule.
 	modules/spawnmodule.mod modules/elecstrucmodule.mod modules/randommodule.mod \
 	modules/initialmodule.mod modules/samplingmodule.mod modules/particlemodule.mod \
 	modules/trajectorymodule.mod modules/trajectoryiomodule.mod modules/trajectorycalcsmodule.mod \
-	modules/restartmodule.mod modules/templatemodule.mod modules/toymodelmodule.mod\
+	modules/restartmodule.mod modules/toymodelmodule.mod\
 	modules/qm_mm_module.mod modules/terachemmodule.mod modules/verletmodule.mod \
 	modules/quanticsmodule.mod modules/rattlemodule.mod modules/thermomodule.mod \
 	modules/smdmodule.mod modules/constraintmodule.mod modules/propagationmodule.mod \
@@ -73,10 +73,12 @@ moddepend: $(SRCS) ./Makemoddepend.pl
 
 FC_VERSION:=$(shell $(FC) --version 2>/dev/null | sed -n '1p')
 BUILD_DATE:=$(shell date '+%Y-%m-%d %H:%M:%S %z')
+# The version is defined in a single place, the VERSION file, shared with the CMake build
+OPENFMS_VERSION:=v$(shell cat ../VERSION)
 
 build_info.F90: FORCE
 	@OPENFMS_SOURCE_DIR=.. \
-	OPENFMS_VERSION='v0.1-alpha' \
+	OPENFMS_VERSION='$(OPENFMS_VERSION)' \
 	OPENFMS_BACKEND='$(ESP)' \
 	OPENFMS_BUILD_SYSTEM='Make' \
 	OPENFMS_BUILD_TYPE='Makefile' \
@@ -88,23 +90,23 @@ build_info.F90: FORCE
 
 # Always recompile build_info.F90 to keep the git revision up to date.
 build_info.o: build_info.F90 openfms.o $(OBJS) $(MOD_OBJS)
-	$(FC) -c $(FFLAGS) -I $(MODULEDIR) -DOPENFMS_BUILD_DATE="'$(BUILD_DATE)'" $<
+	$(FC) -c $(FFLAGS) -I$(MODULEDIR) $(INCFLAGS) -DOPENFMS_BUILD_DATE="'$(BUILD_DATE)'" $<
 
 %.o : %.F
 	@echo "Compiling $<"
-	@$(FC) -c $(FFLAGS) -I $(MODULEDIR) $<
+	@$(FC) -c $(FFLAGS) -I$(MODULEDIR) $(INCFLAGS) $<
 
 %.o : %.f
 	@echo "Compiling $<"
-	@$(FC) -c $(FFLAGS) -I $(MODULEDIR) $<
+	@$(FC) -c $(FFLAGS) -I$(MODULEDIR) $(INCFLAGS) $<
 
 %.o : %.f90
 	@echo "Compiling $<"
-	@$(FC) -c $(FFLAGS) -I $(MODULEDIR) $<
+	@$(FC) -c $(FFLAGS) -I$(MODULEDIR) $(INCFLAGS) $<
 
 %.o : %.F90
 	@echo "Compiling $<"
-	@$(FC) -c $(FFLAGS) -I $(MODULEDIR) $<
+	@$(FC) -c $(FFLAGS) -I$(MODULEDIR) $(INCFLAGS) $<
 
 $(MODFILES): modules
 # NOTE: It's VERY important to have the recipe for MOD_OBJS empty (note the semicolon at the end),

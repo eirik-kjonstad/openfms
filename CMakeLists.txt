@@ -3,7 +3,10 @@ cmake_minimum_required(VERSION 3.18)
 project(OpenFMS LANGUAGES Fortran)
 set(CMAKE_Fortran_PREPROCESS ON)
 
-set(OPENFMS_VERSION "v0.1-alpha")
+# The version is defined in a single place, the VERSION file, shared with the Makefile build
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" _openfms_version LIMIT_COUNT 1)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+set(OPENFMS_VERSION "v${_openfms_version}")
 
 option(OPENFMS_ENABLE_NATIVE_OPTIMIZATION "Optimize release builds for the current CPU" OFF)
 
@@ -12,18 +15,22 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
 endif()
 
-set(OPENFMS_BACKEND "zero" CACHE STRING "OpenFMS backend")
-set_property(CACHE OPENFMS_BACKEND PROPERTY STRINGS zero libndi)
+set(OPENFMS_BACKEND "toy" CACHE STRING "OpenFMS backend")
+set_property(CACHE OPENFMS_BACKEND PROPERTY STRINGS toy libndi)
 
-if(OPENFMS_BACKEND STREQUAL "et")
+if(OPENFMS_BACKEND STREQUAL "zero")
+  message(DEPRECATION "OPENFMS_BACKEND=zero is deprecated, use OPENFMS_BACKEND=toy instead.")
+  set(OPENFMS_BACKEND "toy" CACHE STRING "OpenFMS backend" FORCE)
+elseif(OPENFMS_BACKEND STREQUAL "et")
   message(WARNING "OPENFMS_BACKEND=et is deprecated; use OPENFMS_BACKEND=libndi.")
   set(OPENFMS_BACKEND "libndi" CACHE STRING "OpenFMS backend" FORCE)
 endif()
 
-if(NOT OPENFMS_BACKEND STREQUAL "zero" AND NOT OPENFMS_BACKEND STREQUAL "libndi")
+if(NOT OPENFMS_BACKEND STREQUAL "toy" AND NOT OPENFMS_BACKEND STREQUAL "libndi")
   message(FATAL_ERROR
     "Unsupported OPENFMS_BACKEND=${OPENFMS_BACKEND}. "
-    "Supported CMake backends are zero and libndi."
+    "Supported CMake backends are toy and libndi. "
+    "Use the Makefile build for TeraChem or Quantics."
   )
 endif()
 

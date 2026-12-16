@@ -40,7 +40,7 @@ jobs:
             toolchain: {compiler: gcc, version: '9'}
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
       with:
         fetch-depth: 2
 
@@ -51,7 +51,7 @@ jobs:
         version: ${{ matrix.toolchain.version }}
 
       # Python is needed for tests
-    - uses: actions/setup-python@v6
+    - uses: actions/setup-python@v7
       with:
         python-version: 3.13
 
@@ -66,11 +66,21 @@ jobs:
       if: matrix.toolchain.compiler != 'nvidia-hpc'
       run: make unittest
 
+    - name: Codecov upload
+      uses: codecov/codecov-action@v7
+      if: startsWith(matrix.os, 'ubuntu') && matrix.toolchain.compiler == 'gcc'
+      with:
+        name: GCC-${{ matrix.gcc_v}} (${{ matrix.os }}) unit tests
+        slug: ispg-group/openfms
+        token: ${{ secrets.CODECOV_TOKEN }}
+        fail_ci_if_error: false
+        flags: unit-tests
+
     - name: End-to-end tests
       run: make test
 
     - name: Codecov upload
-      uses: codecov/codecov-action@v5
+      uses: codecov/codecov-action@v7
       # For some reason gcov does not seem to work on MacOS
       if: startsWith(matrix.os, 'ubuntu') && matrix.toolchain.compiler == 'gcc'
       with:
@@ -94,7 +104,7 @@ jobs:
          os: [ubuntu-24.04]
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
 
     - uses: fortran-lang/setup-fortran@v1
       id: setup-fortran
@@ -124,7 +134,7 @@ jobs:
           - {compiler: intel, version: latest}
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
 
     - uses: fortran-lang/setup-fortran@v1
       id: setup-fortran
@@ -135,7 +145,7 @@ jobs:
     - name: Configure
       run: >
         cmake -S . -B build-cmake
-        -DOPENFMS_BACKEND=zero
+        -DOPENFMS_BACKEND=toy
         -DCMAKE_BUILD_TYPE=Debug
         -DBUILD_TESTING=ON
 
@@ -153,7 +163,7 @@ jobs:
       matrix:
          mpi: [intelmpi, mpich]
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
 
     - name: Setup MPI
       if: matrix.mpi != 'mpich'
@@ -164,7 +174,7 @@ jobs:
     - name: MPICH build Cache
       if: matrix.mpi == 'mpich'
       id: mpich-cache
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/mpich/
         key: ${{runner.os}}-ubuntu22.04-mpich-gfortran-${{hashFiles('.github/install_mpich.sh')}}
@@ -183,10 +193,44 @@ jobs:
     - name: Configure with TC interface
       env:
         FC: ${{ matrix.mpi == 'mpich' && '${HOME}/mpich/4.0.2/install/bin/mpifort' || 'mpif90' }}
-      run: ./configure.sh tc
+      run: ./configure.sh --interface tc
 
     - name: Build
       run: make -j
+
+    - name: Unit tests
+      run: make unittest
+
+    - name: End-to-end tests
+      run: make test
+
+
+  qml_build:
+    name: QML build (${{ matrix.toolchain.compiler }}-${{ matrix.toolchain.version }}) (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+        toolchain:
+          - {compiler: gcc, version: 15}
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        submodules: true
+
+    - uses: fortran-lang/setup-fortran@v1
+      id: setup-fortran
+      with:
+        compiler: ${{ matrix.toolchain.compiler }}
+        version: ${{ matrix.toolchain.version }}
+
+    - name: Configure with QML interface
+      run: ./configure.sh --interface qml
+
+    - name: Build
+      run: make
 
     - name: Unit tests
       run: make unittest

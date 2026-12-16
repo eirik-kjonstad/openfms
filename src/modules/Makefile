@@ -2,7 +2,7 @@
 # Machine dependencies #
 ########################
 CONFIG = ../../CONFIGFMS
-INCFLAGS = -I ..
+INCFLAGS += -I ..
 SUFFIXES = .f90 .f .F90 .F
 INTERFACES = ../fortran_interfaces.inc
 MAKEFILE = Makefile
@@ -86,7 +86,7 @@ TrajectoryModule.o: TrajectoryModule.f90 ParticleModule.o QM_MM_Module.o \
 TrajectoryCalcsModule.o: TrajectoryCalcsModule.f90 TrajectoryModule.o \
 			ParticleModule.o QM_MM_Module.o ElecStrucModule.o \
 			GlobalModule.o SMDModule.o \
-			TemplateModule.o TerachemModule.o ToyModelModule.o QuanticsModule.o \
+			TerachemModule.o ToyModelModule.o QuanticsModule.o \
 			InterfaceLibNDIModule.o
 
 TrajectoryIOModule.o: TrajectoryIOModule.f90 TrajectoryModule.o TrajectoryCalcsModule.o \
@@ -116,8 +116,6 @@ QM_MM_Module.o: QM_MM_Module.f90 GlobalModule.o
 
 FMSModule.o: FMSModule.f90 $(INTERFACES) GlobalModule.o \
 		ParticleModule.o TrajectoryModule.o BundleModule.o
-
-TemplateModule.o: TemplateModule.f90 GlobalModule.o ElecStrucModule.o
 
 SMDModule.o: SMDModule.f90 GlobalModule.o TrajectoryModule.o
 

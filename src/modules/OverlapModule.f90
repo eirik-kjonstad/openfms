@@ -358,7 +358,7 @@ contains
       if (present(same_state)) then
          if (same_state .and. (T1%stateID /= T2%stateID)) then
             S = (0., 0.)
-            return !note- this won't update olaptime, but that's ok
+            return !note- this won't update olap timer, but that's ok
          end if
       end if
 
@@ -366,7 +366,7 @@ contains
       if (present(same_state)) then
          if (same_state .and. (T1%Ms /= T2%Ms)) then
             S = (0., 0.)
-            return !note- this won't update olaptime, but that's ok
+            return !note- this won't update olap timer, but that's ok
          end if
       end if
 ! GAIMS added end
@@ -377,7 +377,7 @@ contains
       end do
 
       call cpu_time(time_tmp2)
-      olaptime = olaptime + time_tmp2 - time_tmp1
+      glTimers%olap = glTimers%olap + time_tmp2 - time_tmp1
    end function overlap_trajectory
 
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -580,111 +580,110 @@ contains
       type(T_Trajectory), intent(in), optional :: T_j, T_c
       complex(kind=DefComp), intent(in), optional :: S_ij_precalc
       complex(kind=DefComp) :: V
-! enumerated type for cases
+
+      ! allow(C081)
+      type t_coup_mode
+         integer :: A = 1
+         integer :: B = 2
+         integer :: C = 3
+         integer :: D = 4
+         integer :: E = 5
+         integer :: F = 6
+         integer :: G = 7
+         integer :: H = 8
+         integer :: I = 9
+      end type t_coup_mode
+      type(t_coup_mode), parameter :: modes = t_coup_mode()
+      ! enumerated type
       integer :: mode
-      integer, parameter :: &
-         A = 1, &
-         B = 2, &
-         C = 3, &
-         D = 4, &
-         E = 5, &
-         F = 6, &
-         G = 7, &
-         H = 8, &
-         I = 9
 
       integer(kind=DefInt) :: it, jt, & ! label of trajectories
-                              ic, jc, & ! centroid's labels
                               is, js ! state labels
 
       logical :: cent_match
 
-!bfec
       real(kind=DefReal) :: CVec1(T_i%NumDimensions), CVec2(T_i%NumDimensions)
 
       real(kind=DefReal) :: F_ij(T_i%NumDimensions), time_tmp1, time_tmp2
 
       complex(kind=DefComp) :: S_ij ! overlap between trajectories
 
-! xf added
+      ! XFAIMS variables
       integer(kind=DefInt) :: bmis
       real(kind=DefReal) :: dipole(3), TDipxf(4), ft_xf(3)
       complex(kind=DefComp) :: dip_nuc_xf(3)
-! xf end added
 
-! GAIMS added
+      ! GAIMS variables
       integer(kind=DefInt) :: Msi, Msj, & ! multiplicities
                               CBFi, CBFj ! CBF label
       complex(kind=DefComp) :: SOC_ij ! SOCoupling
-! GAIMS end added
 
       call cpu_time(time_tmp1)
-! work out what we are doing
+
+      ! work out what we are doing
       if (.not. present(T_j)) then
-         mode = A ! case(A) is equal to case(E), so only one of them is called
+         mode = modes%A ! case(A) is equal to case(E), so only one of them is called
       else
-! GAIMS changed
+
          it = T_i%TrajID; jt = T_j%TrajID
          Msi = T_i%Ms; Msj = T_j%Ms
          CBFi = T_i%CBF; CBFj = T_j%CBF
-! GAIMS end changed
-!bfec
-         if (glzCentroids .and. (CBFi /= CBFj)) then
-            ic = T_c%CentID(1); jc = T_c%CentID(2)
-         end if
          is = T_i%StateID; js = T_j%StateID
 
+         ! Two singlet trajectories
          if ((T_i%triplet .eqv. .false.) .and. (T_j%triplet .eqv. .false.)) then ! (1)
             if (is == js) then
-               mode = B
+               mode = modes%B
             else
-               mode = C
+               mode = modes%C
             end if
+            ! One singlet and one triplet
          else if (.not. (T_i%triplet .and. T_j%triplet)) then ! (2)
-            mode = D
+            mode = modes%D
+            ! two triplet trajectories
          else ! (3)
-!    if( CBFi /= CBFj ) then
             if (is == js) then
                if (CBFi == CBFj) then
-                  mode = F
+                  mode = modes%F
                else
-                  mode = G
+                  mode = modes%G
                end if
             else
                if (Msi == Msj) then
-                  mode = H
+                  mode = modes%H
                else
-                  mode = I
+                  mode = modes%I
                end if
             end if
          end if
-!  endif
       end if
 
-!write(fmiOut,*) "Mode =", mode
-!write(fmiOut,*) "Trajectory ",it, " on state ",is," coupled to"
-!write(fmiOut,*) "Trajectory ",jt, " on state ",js," via mode",mode
+      ! TODO: Linear interpolation not implemented for GAIMS
+      if (.not. glzCentroids .and. mode > modes%C) then
+         call FMS_DieError('overlap_V_trajectory :: glzCentroids=.false. not implemented for this mode')
+         V = (0.d0, 0.d0)
+         return
+      end if
 
-! check the centroid
       select case (mode)
-      case (B, C, D, G, H, I)
-!bfec
+      case (modes%B, modes%C, modes%D, modes%G, modes%H, modes%I)
+         ! check that the correct centroid was passed
+         ! TODO: We should have a helper function for this
          if (glzCentroids) then
             if (.not. present(T_c)) then
                call FMS_DieError('overlap_V_trajectory :: no centroid passed')
+               V = (0.d0, 0.d0)
+               return
             end if
 
-            ! check that the correct centroid was passed
-!    cent_match = (it==ic .and. jt==jc) .or. (jt==ic .and. it==jc)
-            cent_match = (CBFi == ic .and. CBFj == jc) .or. (CBFj == ic .and. CBFi == jc)
-!    cent_match = (i==ic .and. j==jc) .or. (j==ic .and. i==jc)
+            cent_match = (CBFi == T_c%CentID(1) .and. CBFj == T_c%CentID(2)) &
+                         .or. (CBFj == T_c%CentID(1) .and. CBFi == T_c%CentID(2))
             if (.not. cent_match) then
                call FMS_DieError('overlap_V_trajectory :: centroids dont match')
+               V = (0.d0, 0.d0)
+               return
             end if
          end if
-
-!WJG - replaced below with UpdateCentroid within PropQCVV
-!   call FMS_InitCentroid( T_i, T_j, T_c )
 
          ! See if the overlap passed
          if (present(S_ij_precalc)) then
@@ -696,7 +695,7 @@ contains
          ! if the overlap is small, set V to 0
          if (abs(S_ij) < gldOLapThresh) then
             V = 0.d0
-!bfec
+
             if (glzCentroids) then
                call FMS_SetIgnoreError(T_c, .true.)
             end if
@@ -708,17 +707,8 @@ contains
       end select
 
       select case (mode)
-      case (A)
+      case (modes%A)
          V = FMS_PotentialT(T_i)
-
-         if (glzSPA1_SOC_model) then
-            V = V + SPA1_SOC_model(T_i, T_i, S_ij)
-         end if
-
-!   write(fmiOut,*) '#########AAAAAAAAAAA###########'
-!   write(fmiOut,*) T_i%TrajID,T_i%StateID
-!   write(fmiOut,*) FMS_PotentialT( T_i )
-!   write(fmiOut,*) '###############################'
 
          if (glzxfaims) then
             bmis = T_i%StateID
@@ -732,13 +722,12 @@ contains
                 - (dipole(3) + dip_nuc_xf(3)) * ft_xf(3)
          end if
 
-      case (B)
-!bfec
+      case (modes%B)
+
          if (glzCentroids) then
             V = S_ij * FMS_PotentialT(T_c)
          else
             V = S_ij * 0.5d0 * (FMS_PotentialT(T_i) + FMS_PotentialT(T_j, is))
-            write (fmiout, *) 'Using LI approximation for matrix elements.'
          end if
 
          if (glzxfaims) then
@@ -753,23 +742,16 @@ contains
                 - (dipole(3) + dip_nuc_xf(3)) * ft_xf(3) * S_ij
          end if
 
-!   write(fmiOut,*) '#########BBBBBBBBBBB###########'
-!   write(fmiOut,*) T_i%TrajID,T_i%StateID
-!   write(fmiOut,*) T_j%TrajID,T_j%StateID
-!   write(fmiOut,*) FMS_PotentialT( T_C )
-!   write(fmiOut,*) '###############################'
+      case (modes%C)
 
-      case (C)
-!bfec
          if (glzCentroids) then
             F_ij = FMS_Coupling(T_c, is, js)
             V = -dot_product(F_ij, overlap_dx_M_trajectory(T_i, T_j, S_ij))
          else
             CVec1 = FMS_Coupling(T_i, is, js)
             CVec2 = FMS_Coupling(T_j, is, js)
-! phase should be ok, need to be checked for FMS/TC with CASSCF.
+            ! phase should be ok, need to be checked for FMS/TC with CASSCF.
             F_ij = 0.5d0 * (CVec1 + CVec2)
-            write (fmiout, *) 'Using LI approximation for matrix elements.'
             V = -dot_product(F_ij, overlap_dx_M_trajectory(T_i, T_j, S_ij))
          end if
 
@@ -789,42 +771,23 @@ contains
 
          end if
 
-      case (D)
+      case (modes%D)
+
          SOC_ij = FMS_SOCoupling(T_c, is, js, Msi, Msj)
          V = S_ij * SOC_ij
 
-         if (glzSPA1_SOC_model) then
-            V = V + SPA1_SOC_model(T_i, T_j, S_ij)
-         end if
-!   write(fmiOut,*) '########DDDD#############'
-!   write(fmiOut,*) 'd',T_i%TrajID,T_j%TrajID,T_i%StateID,T_j%StateID
-!   write(fmiOut,*) Msi,Msj
-!   write(fmiOut,*) 'SOCc',SOC_ij
-!   write(fmiOut,*) S_ij,V
-!   write(fmiOut,*) FMS_PotentialT( T_i ),FMS_PotentialT( T_j, is )
-!   write(fmiOut,*) '#########################'
+      case (modes%F)
 
-      case (F)
          V = (0.d0, 0.d0)
 
-         if (glzSPA1_SOC_model) then
-            V = V + SPA1_SOC_model(T_i, T_j, S_ij)
-         end if
-
-      case (G)
+      case (modes%G)
          if (Msi /= Msj) then
             V = (0.d0, 0.d0)
          else
             V = S_ij * FMS_PotentialT(T_c)
          end if
-!   write(fmiOut,*) '#########GGGG############'
-!   write(fmiOut,*) 'f',T_i%TrajID,T_j%TrajID,T_i%StateID,T_j%StateID
-!   write(fmiOut,*) FMS_PotentialT( T_c )
-!   write(fmiOut,*) FMS_PotentialT( T_i ),FMS_PotentialT( T_j, is )
-!   write(fmiOut,*) S_ij,V
-!   write(fmiOut,*) '#########################'
 
-      case (H)
+      case (modes%H)
          if (CBFi == CBFj) then
             V = (0.d0, 0.d0)
          else
@@ -832,12 +795,8 @@ contains
             ! Careful here, dot_product( A,B ) = sum( conjg(A)*B )
             V = dot_product(F_ij, overlap_dx_M_trajectory(T_i, T_j, S_ij))
          end if
-!   write(fmiOut,*) '##########HHHH###########'
-!   write(fmiOut,*) 'i',T_i%TrajID,T_j%TrajID,T_i%StateID,T_j%StateID
-!   write(fmiOut,*) F_ij,V
-!   write(fmiOut,*) '#########################'
 
-      case (I)
+      case (modes%I)
          if (abs(Msi - Msj) > 1) then
             V = (0.d0, 0.d0)
          else if (CBFi == CBFj) then
@@ -846,20 +805,22 @@ contains
             SOC_ij = FMS_SOCoupling(T_c, is, js, Msi, Msj)
             V = S_ij * SOC_ij
          end if
-!   write(fmiOut,*) '#########IIII############'
-!   write(fmiOut,*) 'j',T_i%TrajID,T_j%TrajID,T_i%StateID,T_j%StateID
-!   write(fmiOut,*) Msi,Msj,CBFi,CBFj
-!   write(fmiOut,*) 'SOCc',SOC_ij
-!   write(fmiOut,*) S_ij,V
-!   write(fmiOut,*) '#########################'
 
       case default
          call FMS_DieError('Invalid mode in overlap_V_trajectory')
 
       end select
 
+      if (glzSPA1_SOC_model) then
+         if (mode == modes%A) then
+            V = V + SPA1_SOC_model(T_i, T_i, S_ij, mode)
+         else
+            V = V + SPA1_SOC_model(T_i, T_j, S_ij, mode)
+         end if
+      end if
+
       call cpu_time(time_tmp2)
-      pottime = pottime + time_tmp2 - time_tmp1
+      glTimers%pot = glTimers%pot + time_tmp2 - time_tmp1
    end function overlap_V_trajectory
 
 ! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1008,36 +969,39 @@ contains
 
    end function nuc_dip_particlexf
 
-! Calculates the Saddle Point Approximation 1st order term for 1D toy model (Granucci, J. Chem. Phys., 2012, 137, 22A501)
-! Analytical Computation only valid for specific model only
-! SPA 1st order term:
-!    Interstate:
-!        dSO_{I,J}^{Msi,Msj}(X_c)/dx * < X_i^I | x-x_c | X_j^I >
-!
-!        (r_sigma-1 < x_c < r_sigma +1) :
-!                  dSO_{I,J}^{Msi,Msj}(X_c) / dx = 12 * ( (x_c-r_sigma)^2) / dr_sigma^3 ) - 3/dr_sigma
-!         otherwise:
-!                  dSO_{I,J}^{Msi,Msj}(X_c) / dx = 0
-!
-!    Intrastate:
-!        dV(X_c)/dx * < X_i^I | x-x_c | X_j^I >
-!
-!        Singlet state:
-!                  dV(X_c)/dx =  -a_1 * alpha_1 * e^(-alpha_1 * x_c)
-!        Triplet state:
-!                  dV(X_c)/dx =  -a_2 * alpha_2 * e^(-alpha_2 * x_c)
-!
-!
-!  < X_i^I | x-x_c | X_j^I > = -i * (p_1-p_2)/4 * alpha_I * < X_i^I | X_j^I > (Vanicek, J. Chem. Phys.,2013 139, 034112)
-
-   function SPA1_SOC_model(T1, T2, S_ij) result(PotEn)
+   !> Calculates the Saddle Point Approximation 1st order term for 1D toy model of
+   !> Granucci, J. Chem. Phys., 2012, 137, 22A501
+   !> The derived analytical expressions are only valid for this specific model.
+   !>
+   !> SPA 1st order term:
+   !>    Interstate:
+   !>        dSO_{I,J}^{Msi,Msj}(X_c)/dx * < X_i^I | x-x_c | X_j^I >
+   !>
+   !>        (r_sigma-1 < x_c < r_sigma +1) :
+   !>                  dSO_{I,J}^{Msi,Msj}(X_c) / dx = 12 * ( (x_c-r_sigma)^2) / dr_sigma^3 ) - 3/dr_sigma
+   !>         otherwise:
+   !>                  dSO_{I,J}^{Msi,Msj}(X_c) / dx = 0
+   !>
+   !>    Intrastate:
+   !>        dV(X_c)/dx * < X_i^I | x-x_c | X_j^I >
+   !>
+   !>        Singlet state:
+   !>                  dV(X_c)/dx =  -a_1 * alpha_1 * e^(-alpha_1 * x_c)
+   !>        Triplet state:
+   !>                  dV(X_c)/dx =  -a_2 * alpha_2 * e^(-alpha_2 * x_c)
+   !>
+   !>
+   !>  < X_i^I | x-x_c | X_j^I > = -i * (p_1-p_2)/4 * alpha_I * < X_i^I | X_j^I >
+   !> (Vanicek, J. Chem. Phys.,2013 139, 034112)
+   function SPA1_SOC_model(T1, T2, S_ij, coupling_mode) result(V)
       type(T_Trajectory), intent(in) :: T1, T2
       complex(kind=DefComp), intent(in) :: S_ij
+      integer, intent(in) :: coupling_mode
       real(kind=DefReal) :: x_cent, x_1, x_2, p_1, p_2, sigma_G, alpha_1, alpha_2
-      complex(kind=DefComp) :: PotEn, dE, dSOC, roe
+      complex(kind=DefComp) :: V, dE, dSOC, roe
       real(kind=DefReal) :: r_sigma
 
-      if (glIMethod /= 4) then
+      if (gliMethod /= 4) then
          call FMS_DieError('SPA1 only available for GAIMS 1D Toy Model')
       end if
 
@@ -1053,19 +1017,26 @@ contains
       ! roe from appendix A of Vanicek, J. Chem. Phys.,2013 139, 034112
       roe = -c1i * (p_1 - p_2) / (4 * (alpha_1))
 
-      if ((T1%StateID == T2%StateID) .and. (T1%Ms == T2%Ms)) then !for intrastate case A
-         !Derivative of potential energy
-         if (T1%StateID == 2) then !T
-            dE = -0.25d0 * 0.5d0 * exp(-0.25d0 * x_cent) !Derivative of V from Granucci, J. Chem. Phys., 2012, 137, 22A501
-         else !S
+      V = (0.0d0, 0.0d0)
+
+      select case (coupling_mode)
+      case (1) ! Mode A
+         !if ((T1%StateID == T2%StateID) .and. (T1%Ms == T2%Ms)) then !for intrastate case A
+         ! Derivative of potential energy
+         if (T1%StateID == 2) then ! Triplet state
+            dE = -0.25d0 * 0.5d0 * exp(-0.25d0 * x_cent) ! Derivative of V from Granucci, J. Chem. Phys., 2012, 137, 22A501
+         else ! Singlet state
             dE = -0.35d0 * 0.03452d0 * exp(-0.35d0 * x_cent)
          end if
-         PotEn = dE * S_ij * roe
-      else if ((T1%StateID == T2%StateID) .and. (T1%Ms /= T2%Ms)) then !for interstate case F
+         V = dE * S_ij * roe
+         !else if ((T1%StateID == T2%StateID) .and. (T1%Ms /= T2%Ms)) then !for interstate case F
+      case (6) ! Mode F, interstate coupling
          dSOC = (0.0, 0.0)
-         PotEn = dSOC * S_ij * roe
-      else !for interstate case D
-         !Derivative of SO_{I,J}^{Msi,Msj}(X_c) in Eq(11) from Granucci, J. Chem. Phys., 2012, 137, 22A501
+         V = dSOC * S_ij * roe
+
+      case (4) ! Mode D
+         !else !for interstate case D
+         ! Derivative of SO_{I,J}^{Msi,Msj}(X_c) in Eq(11) from Granucci, J. Chem. Phys., 2012, 137, 22A501
          if (((r_sigma - 1.d0) < x_cent) .and. (x_cent < (r_sigma + 1.d0))) then
             sigma_G = 12.d0 * (((x_cent - r_sigma)**2) / (2.d0**3)) - 3.d0 / 2.d0
          else
@@ -1089,8 +1060,12 @@ contains
                dSOC = conjg((0.0005, 0.0005) * sigma_G) ! z*  : T1,S
             end if
          end if
-         PotEn = dSOC * S_ij * roe
-      end if
+         V = dSOC * S_ij * roe
+
+      case default
+         V = (0.0d0, 0.0d0)
+
+      end select
 
    end function SPA1_SOC_model
 

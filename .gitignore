@@ -22,6 +22,8 @@ syntax: glob
 bin/
 build/
 /build-*/
+configureAIMS.sh
+unit_tests/test_thermo/
 
 *CONFIG*
 
@@ -46,12 +48,12 @@ tests/ET_*/BackendDecisionSummary.dat
 tests/ET_*/*_id*
 tests/ET_*/*-pes.csv
 tests/ET_*/*_checkpoint_state
-!tests/ET_*/*.ref
 !tests/ET_*/test.sh
 !tests/ET_*/eT.inp
 !tests/ET_*/ES_info.inp
 !tests/ET_*/Checkpoint.txt.initial
 !tests/ET_*/Last_Bundle.txt.initial
+!tests/*/*.ref
 
 # auto-generated stuff from FMS
 src/moddepend

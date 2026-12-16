@@ -1,5 +1,5 @@
 !  Copyright Todd J. Martinez and Raphael D. Levine, 1994
-!> @brief General simulation-defining paramaters and general access function
+!> General simulation-defining paramaters and general access function
 !!
 !! This module contains hard-coded global parameters for every
 !! program run, and a run-time namelist set of parameters that
@@ -47,13 +47,20 @@ module GlobalModule
    integer(kind=DefInt4), parameter :: i4zero = 0 !< 4 byte Integer zero (used to call fms_ranb)
    complex(kind=DefComp), parameter :: c1i = (0.0, 1.0) !< Complex imaginary unit
    integer(kind=DefInt), parameter :: MaxParticles = 1000 !< Maximum number of particles
-! Model integers
-   integer, parameter :: FMSZERO = 0, &
-                         TOY = 0, &
-                         TEMPLATE = 1, &
-                         QUANTICS = 13, &
-                         TC = 14, &
-                         LIBNDI = 15
+
+   !> Enum type for different ways how to get electronic structure
+   type t_ModelType
+      !> Toy analytical potentials, implemented in ToyModule
+      integer(DefInt) :: TOY = 0
+      !> Interface to TeraChem
+      integer(DefInt) :: TC = 1
+      !> Interface to Quantics (currently not implemented)
+      integer(DefInt) :: QUANTICS = 2
+      !> Interface to LibNDI
+      integer(DefInt) :: LIBNDI = 15
+   end type t_ModelType
+
+   type(t_ModelType), parameter :: glModelType = t_ModelType()
 !------------------------------------------------------------
 !     FILE IDENTIFIERS
 !------------------------------------------------------------
@@ -64,31 +71,37 @@ module GlobalModule
 !     TIMERS
 !----------------------------------------------------------------
    real(kind=DefReal) :: glRestartTime
-   real(kind=DefReal) :: ftime = 0.0d0
-   real(kind=DefReal) :: btime = 0.0d0
-   real(kind=DefReal) :: cgtime = 0.0d0
-   real(kind=DefReal) :: invtime = 0.0d0
-   real(kind=DEfReal) :: bhstime = 0.0d0
-   real(kind=DefReal) :: olaptime = 0.0d0
-   real(kind=DefReal) :: pottime = 0.0d0
-   real(kind=DefReal) :: kintime = 0.0d0
-   real(kind=DefReal) :: estime = 0.0d0
-   real(kind=DefReal) :: timei = 0.0d0
-   real(kind=DefReal) :: timef = 0.0d0
-   real(kind=DefReal) :: sdottime = 0.0d0
+
+   type t_timers
+      !> Time spent during forward-propagation while spawning
+      real(kind=DefReal) :: forwardprop = 0.0d0
+      !> Time spent during backward-propagation while spawning
+      real(kind=DefReal) :: backprop = 0.0d0
+      real(kind=DefReal) :: cg = 0.0d0
+      real(kind=DefReal) :: inv = 0.0d0
+      real(kind=DEfReal) :: bhs = 0.0d0
+      real(kind=DefReal) :: olap = 0.0d0
+      real(kind=DefReal) :: pot = 0.0d0
+      real(kind=DefReal) :: kin = 0.0d0
+      real(kind=DefReal) :: elecstruct = 0.0d0
+      real(kind=DefReal) :: initial = 0.0d0
+      real(kind=DefReal) :: final = 0.0d0
+      ! Currently unused
+      real(kind=DefReal) :: sdot = 0.0d0
+   end type t_timers
+
+   type(t_timers) :: glTimers = t_timers()
+
    integer :: glNESCalls = 0
    integer(kind=DefInt) :: glnStepsRejected = 0
 
 !---------------------------------------------------------------------------
 !                           NAMELIST PARAMETERS
 !---------------------------------------------------------------------------
-!>
-!! \var integer (kind=DefInt) :: GlIModel
-!! Program for calculating electronic structure
-!! -  0 - Fake electronic structure
-!! - 14 - TeraChem
-!<
-   integer(kind=DefInt) :: GlIModel
+
+   !> Specifies how the model / electronic structure
+   !> The available values are specified in glModelType
+   integer(kind=DefInt) :: gliModel
 
 !> \var integer (kind=DefInt) :: GlIMethod
 !! Method for calulating electronic structure.
@@ -448,7 +461,7 @@ contains
          write (fmiOut, '(a)') 'ERROR: '//trim(message)
          flush (fmiOut)
       end if
-      if (gliModel == TC .and. associated(tc_finalize)) then
+      if (gliModel == glModelType%TC .and. associated(tc_finalize)) then
          call tc_finalize()
       end if
       stop 1
